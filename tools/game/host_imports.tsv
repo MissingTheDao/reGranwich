@@ -1,0 +1,100 @@
+# import	method	params	ret	deterministic	contract
+# Imports called from class-B (generated) functions: each becomes a host method (c2rs call-table entry by import name).
+# Non-deterministic ones go through the host so the gate host can script them.
+QueryPerformanceCounter	qpc	uint	uint	n	writes the 64-bit counter at arg0; returns 1. Gate runs: a2m clock law (start 1 s, +tick per main-thread read, no step resync)
+QueryPerformanceFrequency	qpf	uint	uint	y	writes the 64-bit frequency at arg0; returns 1. Gate runs: a2m clock law (1,000,000)
+GetTickCount	tick_count	-	uint	n	milliseconds. Gate runs: a2m clock law (the same clock as qpc, +tick per main-thread read)
+GetKeyboardState	keyboard_state	uint	uint	n	writes 256 key-state bytes at arg0; returns 1
+GetSystemDirectoryA	system_directory	uint,uint	uint	y	writes the system directory path (max arg1) at arg0; returns its length
+GetSystemDefaultLangID	system_lang	-	uint	y	the system language id (the port's language setting)
+GetObjectA	gdi_object	uint,uint,uint	uint	y	bitmap info of handle arg0 into arg2 (size arg1)
+GetTextExtentPoint32A	text_extent	uint,uint,uint,uint	uint	y	size of text arg1 (len arg2) in DC arg0 into arg3
+LoadImageA	load_image	uint,uint,uint,uint,uint,uint	uint	y	loads a BMP file; returns a bitmap handle token or 0
+UpdateWindow	update_window	uint	uint	y	no game-memory writes; returns 1
+GetDC	get_dc	uint	uint	y	device-context token for window token arg0
+ReleaseDC	release_dc	uint,uint	uint	y	releases DC token arg1; returns 1
+GetCurrentDirectoryA	current_directory	uint,uint	uint	y	writes the game directory (max arg0) at arg1; returns its length
+GetLastError	last_error	-	uint	y	the error of the last host call (0 when it succeeded)
+DeleteFileA	delete_file	uint	uint	y	deletes the save file named at arg0 in the save folder; returns non-zero on success
+RegCloseKey	reg_close	uint	uint	y	closes registry key token arg0; returns 0
+RegCreateKeyExA	reg_create	uint,uint,uint,uint,uint,uint,uint,uint,uint	uint	y	opens/creates the key; writes the key token at arg7; returns 0
+RegSetValueExA	reg_set	uint,uint,uint,uint,uint,uint	uint	y	stores the value (port settings file); returns 0
+FreeLibrary	free_library	uint	uint	y	releases library token arg0; returns 1
+DebugBreak	debug_break	-	-	y	breakpoint trap (debug build assert path); the port panics with the caller's address
+# --- WinMain closure (boot; tools/game/boot_closure.tsv). Values follow the capture's laws;
+# "provisional" = checked against the first native run's call log / state, not yet against a recorded value. Hand-written
+#
+BeginPaint	begin_paint	uint,uint	uint	y	fills the 64-byte PAINTSTRUCT at arg1 (hdc token, fErase 0, rcPaint = client rect 0,0,640,480); returns the DC token
+BitBlt	bit_blt	uint,uint,uint,uint,uint,uint,uint,uint,uint	uint	y	GDI blit between host surfaces (render host); returns 1
+ChangeDisplaySettingsA	change_display	uint,uint	uint	y	display law: no mode change, returns DISP_CHANGE_SUCCESSFUL 0 (as the capture's a2m display hook)
+CreateCompatibleDC	create_compatible_dc	uint	uint	y	a memory DC token (non-zero)
+CreateFontIndirectA	create_font	uint	uint	y	a font token for the LOGFONTA at arg0 (text law: the M2a metrics contract)
+CreateWindowExA	create_window	uint,uint,uint,uint,uint,uint,uint,uint,uint,uint,uint,uint	uint	y	the game window (one window token, non-zero); its startup messages go through the window procedure contract (pump K)
+DeleteDC	delete_dc	uint	uint	y	returns 1
+DeleteObject	delete_object	uint	uint	y	returns 1
+DestroyWindow	destroy_window	uint	uint	y	returns 1; WM_DESTROY through the window procedure contract
+DispatchMessageA	dispatch_message	uint	uint	n	K: the window procedure 0x42e480 contract as pump 0x4154c0 (key array, focus/active/quit flags); returns 0
+EndPaint	end_paint	uint,uint	uint	y	returns 1
+EnumDisplaySettingsA	enum_display	uint,uint,uint	uint	y	display law: the fixed mode list (tools/game/display_modes.txt), DEVMODEA fields as the a2m display hook
+GetClientRect	client_rect	uint,uint	uint	y	writes 0,0,640,480 at arg1 (the capture's 640x480 desktop); returns 1
+GetDeviceCaps	device_caps	uint,uint	uint	y	HORZRES 640, VERTRES 480, BITSPIXEL 32, LOGPIXELSX/Y 96 (capture desktop); others provisional
+GetDriveTypeA	drive_type	uint	uint	y	as the capture prefix: the disc drive (t:) 5 (CDROM), c: and z: 3, others 1 (no root dir)
+GetForegroundWindow	foreground_window	-	uint	y	the game window token (always foreground, as the capture's virtual desktop)
+GetSystemMetrics	system_metrics	uint	uint	y	display law: SM_CXSCREEN 640, SM_CYSCREEN 480 (current mode 640x480x32@60); others provisional
+GetVersion	version	-	uint	y	0x23f00206 (6.2 build 9200): Wine 11 + the capture prefix (Windows 10) for a program without a compatibility manifest; measured with a probe exe 2026-12-05
+GlobalAlloc	global_alloc	uint,uint	uint	y	a movable block of arg1 bytes in host memory backed in the image; returns its handle token (0 on failure)
+GlobalFree	global_free	uint	uint	y	frees the block; returns 0
+GlobalHandle	global_handle	uint	uint	y	the handle of the block whose locked pointer is arg0
+GlobalLock	global_lock	uint	uint	y	the block's address in the image (stable for the block's life)
+GlobalUnlock	global_unlock	uint	uint	y	returns 0 (lock count reached 0)
+InvalidateRect	invalidate_rect	uint,uint,uint	uint	y	returns 1; the next pump delivers WM_PAINT through the window procedure contract
+LoadCursorA	load_cursor	uint,uint	uint	y	a cursor token (non-zero; the state gate masks 0x4d2014 as a handle)
+LoadIconA	load_icon	uint,uint	uint	y	an icon token (non-zero)
+LoadStringA	load_string_res	uint,uint,uint,uint	uint	y	the string resource arg1 from the same store as load_string 0x42ef20 (exe resources, read by the importer); copies max arg3-1 chars + NUL to arg2; returns the length
+MessageBoxA	message_box	uint,uint,uint,uint	uint	y	gate runs: fails loudly with the text and caption; normal play: a host dialog, returns IDOK 1
+PeekMessageA	peek_message	uint,uint,uint,uint,uint	uint	n	K: as pump 0x4154c0 (the host's message source; WM_QUIT 0x12 ends the loop); returns 1 with a message written at arg0, else 0
+PostQuitMessage	post_quit	uint	-	y	queues WM_QUIT with exit code arg0
+RegOpenKeyExA	reg_open	uint,uint,uint,uint,uint	uint	y	the game's key (HKCU\Software\Infogrames\Bugs Bunny & Taz - Time Busters) opens with a key token, others ERROR_FILE_NOT_FOUND 2
+RegQueryValueExA	reg_query	uint,uint,uint,uint,uint,uint	uint	y	values as the capture registry ("installation path", "language"); others ERROR_FILE_NOT_FOUND 2
+RegisterClassA	register_class	uint	uint	y	an atom (non-zero); the class's window procedure is 0x42e480 (host contract)
+SelectObject	select_object	uint,uint	uint	y	the previously selected object token of that kind (first: a stock token)
+SetBkColor	set_bk_color	uint,uint	uint	y	the previous colour (first 0xffffff)
+SetBkMode	set_bk_mode	uint,uint	uint	y	the previous mode (first OPAQUE 2)
+SetCursor	set_cursor	uint	uint	y	the previous cursor token (first 0)
+SetErrorMode	set_error_mode	uint	uint	y	the previous mode (first 0)
+SetWindowPos	set_window_pos	uint,uint,uint,uint,uint,uint,uint	uint	y	returns 1 (window geometry is the host's: virtual 640x480)
+ShowCursor	show_cursor	uint	uint	y	display counter: +1 / -1 per call, returns the new count (start 0, as Windows with a mouse)
+ShowWindow	show_window	uint,uint	uint	y	the previous visibility (first 0)
+Sleep	sleep	uint	-	n	clock law: advances the run clock by arg0 ms on the game thread, no real wait in gate runs
+StretchDIBits	stretch_di_bits	uint,uint,uint,uint,uint,uint,uint,uint,uint,uint,uint,uint,uint	uint	y	GDI DIB blit to the window (render host); returns the source height (scan lines)
+TranslateMessage	translate_message	uint	uint	y	returns 0 (no character messages: the game reads keys through DirectInput and the key array)
+GetVolumeInformationA	volume_info	uint,uint,uint,uint,uint,uint,uint,uint	uint	y	as the capture prefix: the disc drive (t:) has volume label BUGS_TAZ (copied max arg2 to arg1; serial, max component length and flags written when their pointers are non-zero, provisional values) and returns 1; other drives return 0
+DefWindowProcA	def_window_proc	uint,uint,uint,uint	uint	n	gate runs: the return value scripted from the capture's message log (host-dependent, never computed); plain: Win32 defaults for the messages the host sends (0 unless the message defines otherwise); nested sends go through the window procedure contract
+waveOutClose	wave_out_close	uint	uint	y	sound host: closes the waveOut handle token; MMSYSERR_NOERROR 0 (the MM_WOM_CLOSE path, unreached in M1)
+# --- GL driver probe 0x40ffd0 and version info 0x413c60, generated since 2026-12-05 (were host rows). The native host
+# serves a virtual system directory C:\windows\system32 holding opengl32.dll and glu32.dll as the capture's prefix: both
+# with the capture's pinned last-write time, no version resource (the capture's opengl32.dll is the trace proxy; glu32 is
+# Wine's builtin, provisional until checked). Everything else there is not found.
+CreateFileA	create_file	uint,uint,uint,uint,uint,uint,uint	uint	y	opens a file of the virtual system directory read-only (OPEN_EXISTING); a handle token, INVALID_HANDLE_VALUE 0xffffffff when missing
+GetFileInformationByHandle	file_info_by_handle	uint,uint	uint	y	BY_HANDLE_FILE_INFORMATION of the token's file: attributes 0x20, the pinned times (creation = access = write), size; returns 1
+CloseHandle	close_handle	uint	uint	y	closes a handle token; returns 1
+GetFullPathNameA	full_path_name	uint,uint,uint,uint	uint	y	an absolute path stays as given (drive-qualified), a relative one is joined to the working directory; writes the path (max arg1) at arg2 and the file part pointer at arg3; returns its length
+GetFileVersionInfoSizeA	version_info_size	uint,uint	uint	y	0: the virtual system DLLs carry no version resource (as the capture's proxy opengl32.dll)
+GetFileVersionInfoA	version_info_get	uint,uint,uint,uint	uint	y	0 (no version resource)
+VerQueryValueA	ver_query	uint,uint,uint,uint	uint	y	0 (no version resource)
+GetUserDefaultLangID	user_lang	-	uint	y	0x409 (the capture prefix's locale, provisional)
+LoadLibraryA	load_library	uint	uint	y	module tokens for the capture's GL DLLs by base name (opengl32.dll, glu32.dll, gdi32.dll); others 0 (not found)
+GetProcAddress	proc_address	uint,uint	uint	y	a distinct non-zero entry token per (module, name) of a loaded module (in the capture every name the game asks for resolves; the slot table is masked as glproc, null-ness compared); calls through it reach the host as indirect_unknown(token): the GL host maps the token to its name
+DirectInputCreateA	dinput_create_api	uint,uint,uint,uint	uint	y	the DirectInput object token at [arg2] (version arg1: 0x500 first, 0x300 fallback, as the game tries; the capture's replay proxy accepts 0x500); DI_OK 0. Its methods reach the host as com_call (the DirectInput host: pad-file replay as the capture's dinput-replay proxy)
+DirectSoundCreate	dsound_create_api	uint,uint,uint	uint	y	the DirectSound object token at [arg1]; DS_OK 0. Its methods reach the host as com_call (the silent sound host: buffers on the a2m-clocklaw sound law, as the capture's dsound-clock)
+SendMessageA	send_message	uint,uint,uint,uint	uint	y	synchronous delivery to the window procedure (the menu sends WM_FONTCHANGE 0x1d); the procedure's return. Gate runs: an anchor of the message log like the other user32 rows (M2a)
+SetTextColor	set_text_color	uint,uint	uint	y	the previous text colour of the DC (first 0 = black)
+SetTextAlign	set_text_align	uint,uint	uint	y	the previous alignment flags of the DC (first 0 = TA_TOP|TA_LEFT)
+DrawTextA	draw_text_a	uint,uint,int,uint,uint	int	y	draws text in the rect with the DC's font/colour/align (M2a text law: recorded metrics in gate runs, drawn by the a2m TTF rasteriser later); returns the text height; DT_CALCRECT fills the rect only
+FillRect	fill_rect	uint,uint,uint	int	y	fills the rect with the brush's colour on the DC's bitmap; returns 1
+CreateSolidBrush	create_solid_brush	uint	uint	y	a brush token holding the colour
+PlaySoundA	play_sound	uint,uint,uint	int	y	plays a wave (file / resource per flags); M2a: silent host keeping the call contract (returns 1)
+auxGetNumDevs	aux_num_devs	-	uint	y	auxiliary audio devices (CD audio volume); the capture's answer (measured)
+auxSetVolume	aux_set_volume	uint,uint	uint	y	sets an aux device's volume; returns MMSYSERR_NOERROR (0) for a device below auxGetNumDevs
+AddFontResourceA	add_font_resource	uint	int	y	registers a font file for the process; the number of fonts added (the capture: 1 per TTF). Gate runs: the logged value
+RemoveFontResourceA	remove_font_resource	uint	int	y	unregisters a font file; nonzero on success (the capture: 0)

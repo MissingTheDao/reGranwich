@@ -1,0 +1,5 @@
+# copy of retro-hfr, commit 38a1bbd; fixes go there first, then the copy is renewed (tools/release/collect_shared.py)
+# changed in the copy: Cargo.toml only (paths of the neighbouring crates, entries of tests and examples that are not copied)
+# licence: MIT OR Apache-2.0; files and sha256 (sha256sum -c VENDORED, comment lines ignored):
+88f93c9d789cb1402575753fde6c74d2bfca6b8fcc1f82e883d65f6e3e6b08d4  Cargo.toml
+197058e33c2308a6575cb72f996a267cbeb2a8106eb300bbceaa2541d9bd82e7  src/lib.rs

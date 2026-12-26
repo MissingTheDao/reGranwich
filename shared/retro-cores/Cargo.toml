@@ -1,0 +1,10 @@
+[package]
+name = "retro-cores"
+version = "0.1.0"
+edition = "2021"
+publish = false
+license = "MIT OR Apache-2.0"
+description = "Keeps a game's busy threads on the fast cores of CPUs with fast and slow cores (game-agnostic)"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+libc = "0.2"

@@ -1,0 +1,24 @@
+# C prototypes of the MSVC library functions the game calls (EU addresses; tools/game/crt_map.tsv). For ApplyCrtSigs.java.
+0046b0c0 ptr uint
+0046ba30 void ptr
+0046d420 int ptr ptr ...
+0046e290 int ptr
+0046cec0 ptr ptr ptr uint
+00480020 ptr ptr
+00480120 ptr ptr
+0046e5b0 int ptr ptr ...
+0046def0 int ptr
+0046e810 void
+0046e740 ptr ptr
+0046e670 ptr ptr
+0046de50 ptr ptr ptr
+0046cd10 int ptr
+0046cb40 uint ptr uint uint ptr
+0046d200 uint ptr uint uint ptr
+0046e3e0 void ptr
+0046e2b0 ptr ptr int ptr
+00480220 int ptr
+0046d520 int int int int
+0046ef40 int int
+0046eea0 int int
+0046eb90 int ptr ptr

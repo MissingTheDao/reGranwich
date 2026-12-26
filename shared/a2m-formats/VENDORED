@@ -1,0 +1,21 @@
+# copy of a2m-engine/crates/a2m-formats, commit 16ce7a3; fixes go there first, then the copy is renewed (tools/release/collect_shared.py)
+# changed in the copy: Cargo.toml only (paths of the neighbouring crates, entries of tests and examples that are not copied)
+# licence: MIT OR Apache-2.0; files and sha256 (sha256sum -c VENDORED, comment lines ignored):
+f360381ff398c1f3517597d040a5ca4b67e8a881b71a3dc604be14f607bf5e07  Cargo.toml
+22e83ed6627a1cb317e394c33912c3de60611cf16b34d0ff49f49b184c980249  src/anim.rs
+e42cb26a62f81e1f0c8fb6fe739ee762515c57048f5a7a75efd0fbf21a993331  src/bank.rs
+af784b464b4a7b77d91441397994581e0d5fdf85e34c40728e8424be3b7a7e26  src/bin/bzz2bze.rs
+17dd0445ed913951d3b682724a3fd657b7f8413a417b5553ec244de83e6b4833  src/bin/formats-dump.rs
+52f219fbdeb63d9c59246061a1e9247e1c7b4ce34230b74ca67e99abe215db8e  src/bin/ps1sound-transplant.rs
+3b1e4898ac393d032a4d1af2dbe8c4d91e3636dc83930db4b66aa8bdc1909f04  src/bin/ps1speech-extract.rs
+3f749a6946990dc46f168f51afbc4f4f6152f31b10c03343575b70be2cff3068  src/bze.rs
+c63709912652191df963cbd5d98ad813f5fdb8c1b23a0e74a45b6e7795a8d31c  src/bzz2bze.rs
+f27029d799d11d93bfe8917c030d0d853eb297467d883b749c9686fd159927c4  src/lib.rs
+a53e1dd2c45a815fe38c71f254b3c480df93547a1e4fed423fbc2e935c7ba9e1  src/loadscript.rs
+52bc451e8cf31ca4f0d045dabc3bd9642973b0f84998dc87ed872f1208ba2150  src/lzenc.rs
+bbe9046ec1e6864c120f4b4ba3dc70163b2543a675852a8fa4a4a3ac1a40d189  src/ps1sound.rs
+17e938391ee0819b0488ddb4b970916b8dca21af931abff3805b48f0b7bf45e6  src/ps1speech.rs
+be609c0e382461b0becb256139380674cee10e21155495a98d06a6f526a5e706  src/ps1transplant.rs
+dbb39f4314b3ccb4766198de1cd04f869bb5eb80ed0858f22c4af168d8c3c7fd  src/script.rs
+2100ce07545fe14150f36a967d58f23cbabee643c94688cce1c5709ca08cea11  src/tim.rs
+2adbed33ec3cfad284f061518676d57b6a6cff290c9e6f469595aca3e1e5669d  src/tmd.rs

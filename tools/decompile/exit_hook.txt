@@ -1,0 +1,17 @@
+# Functions translated with c2rs --exit-hook 1 (a2m exit-hook): the host exit hook runs on every
+# exit path. Widescreen (port/render/src/widescreen.rs): 0x405ef0 widens the fixed x clip state at its exit; the
+# other four read the stored width per frame and get the wide one for the call (restored at exit). One per line. 0x404d40, 0x463ef0, 0x4090f0, 0x464b20, 0x41c660: HUD to the edges (pass flag, per sub-part shift) and REGRANWICH_HUD_DIAG.  0x4347c0: the level loader, draw distance (draw distance).
+# 0x4662f0 (the text drawer), 0x466d50 (the text engine: the stream's bytes back): button icons (glyphs.rs).
+00404d40
+00405ef0
+004090f0
+0041c660
+0041d3a0
+0041d5f0
+0041d9d0
+004347c0
+00463ef0
+00464b20
+00464c30
+004662f0
+00466d50

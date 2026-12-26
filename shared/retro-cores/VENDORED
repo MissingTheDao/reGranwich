@@ -1,0 +1,5 @@
+# copy of retro-cores, commit d72e23b; fixes go there first, then the copy is renewed (tools/release/collect_shared.py)
+# changed in the copy: Cargo.toml only (paths of the neighbouring crates, entries of tests and examples that are not copied)
+# licence: MIT OR Apache-2.0; files and sha256 (sha256sum -c VENDORED, comment lines ignored):
+b788878ceef9f90d4b8c107b95159b9f23815846da28acfc5ea7eb2a9453a482  Cargo.toml
+4a92481203cfbd80e8a49a27ff3414d4d1b622c3b0d53bae499028eb28c681b8  src/lib.rs

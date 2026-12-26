@@ -1,0 +1,12 @@
+[workspace]
+resolver = "2"
+members = ["tb-formats", "sim", "render", "import", "launcher"]
+
+# retro-gl11 depends on retro-wgpu by git; the local branch rg-a2c replaces it (see render/Cargo.toml)
+[patch."https://github.com/MissingTheDao/retro-wgpu"]
+retro-wgpu = { path = "../shared/retro-wgpu" }
+
+# the whole program optimized as one: the generated code calls the memory accessors in another crate at every step
+[profile.release]
+lto = "fat"
+codegen-units = 1

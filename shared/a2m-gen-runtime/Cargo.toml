@@ -1,0 +1,12 @@
+[package]
+name = "a2m-gen-runtime"
+version = "0.1.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+description = "Runtime of c2rs-generated game code (memory image, call stack, harness hooks): one copy for every game of the engine family"
+
+[dependencies]
+
+[features]
+release = []   # a player's build: the diagnostic switches are compiled out
+x87-oracle = []   # tooling: the comparer of the native x87 oracle (tools/x87oracle); never in a player build

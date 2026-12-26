@@ -1,0 +1,8 @@
+[package]
+name = "tb-formats"
+version = "0.1.0"
+edition = "2021"
+description = "reGranwich: Time Busters' format tables on top of the shared a2m-formats"
+
+[dependencies]
+formats = { path = "../../shared/a2m-formats" }

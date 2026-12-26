@@ -1,0 +1,5 @@
+# Prototypes of imported functions Ghidra's archives lack (ApplyCrtSigs.java, `import:<Name> ret params... [stdcall]`).
+# DirectInputCreateA(HINSTANCE, DWORD version, LPDIRECTINPUTA *out, LPUNKNOWN outer) -> HRESULT, stdcall.
+import:DirectInputCreateA int ptr uint ptr ptr stdcall
+# DirectSoundCreate(LPCGUID device, LPDIRECTSOUND *out, LPUNKNOWN outer) -> HRESULT, stdcall.
+import:DirectSoundCreate int ptr ptr ptr stdcall

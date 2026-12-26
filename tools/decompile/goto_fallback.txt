@@ -1,0 +1,7 @@
+# functions translated with c2rs --goto-fallback 1 from the plain decompile (see tools/game/run_c2rs.sh)
+004156c0
+0042d440
+00440360
+00443f40
+00451d70
+00462430

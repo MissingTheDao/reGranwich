@@ -1,0 +1,32 @@
+# Hand decisions for ComCallSurvey exceptions (reviewed from the instructions, 2026-12-05). call address, argc (`this`
+# included) or `skip`, reason. ApplyComCalls.java applies these and the survey's `ok` rows.
+0040d74a	5	Unlock: 5 contiguous pushes; the ADD ESP before them is the delayed cleanup of the previous cdecl call
+0040d805	5	Unlock: same pattern
+0040d9c7	3	GetCurrentPosition: PUSH ECX (local slot) and PUSH ESI/EDI (saves) belong to the prologue; 3 argument pushes
+0040daa4	1	Stop: one push after the test; the earlier pushes are register saves
+0040ea04	1	Unacquire: ADD ESP before is the cleanup of the log call
+0040eb18	1	Acquire: same
+0040eba9	1	Acquire: same
+0040f194	3	GetDeviceState(this, 0x100, buf): PUSH ESI/EDI are the prologue saves
+0040f21e	1	Acquire: one push; the POPs before restore saved registers
+0040fad3	1	Unacquire: ADD ESP before is the cleanup of the log call
+0041abfa	skip	not COM: caller cleans up (ADD ESP, 8): a cdecl function pointer at +0x8c of a game object
+0041ac1c	skip	not COM: same
+0041ada3	skip	not COM: same
+0041b1e2	skip	not COM: same
+00429d2f	1	Release: PUSH EBX before the test is a register save
+0042a516	4	CreateSoundBuffer: 4 pushes after the join
+0042b627	2	GetStatus: 2 pushes after the test
+0042b6c1	4	Play: 4 pushes after the test
+0040f0a1	3	SetCooperativeLevel(this, hwnd, 5 or 6): the flags value is pushed on two branches that join before the call
+004266aa	skip	not COM: CALL [reg*4 + table]: a function-pointer table indexed by a register (all-functions survey)
+0042674b	skip	not COM: same table
+0042677d	skip	not COM: same table
+0045d8e5	skip	not COM: CALL [reg*4 + 0x4cd560], function-pointer table
+0045d9d9	skip	not COM: function-pointer table 0x4cd8e4
+0045e2e2	skip	not COM: function-pointer table 0x4cd6ac
+0045e3c8	skip	not COM: function-pointer table 0x4cd91c
+0045e3e2	skip	not COM: same table
+0045e3f7	skip	not COM: same table
+004607c6	skip	not COM: function-pointer table 0x4cea60
+004607eb	skip	not COM: same table

@@ -1,0 +1,9 @@
+[package]
+name = "retro-hfr"
+version = "0.1.0"
+edition = "2021"
+publish = false
+license = "MIT OR Apache-2.0"
+description = "Display pacing and blend-factor rules for fixed-tick games drawn at the display's rate (game-agnostic)"
+
+[dependencies]

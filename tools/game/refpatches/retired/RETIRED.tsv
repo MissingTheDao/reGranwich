@@ -1,0 +1,8 @@
+# Retired refpatches. function, date, reason, proof. A retired patch is kept for reference; it is not applied.
+004156c0	2026-12-07	goto restructuring only; now c2rs --goto-fallback 1 (a2m 2a7fccf, tools/decompile/goto_fallback.txt)	fndiff old = new (CALLOUT: QPC clock); gates M1 / M2a / seam byte-identical, entered: gate-covered, not oracle-verified
+0042d440	2026-12-07	goto restructuring only (the added uVar5 = 0xff is case 4's duplicated tail); goto fallback	fndiff MATCH 3/3 old and new, all 3 cases take the goto-to-case-4 path; gates byte-identical
+00440360	2026-12-07	goto restructuring only; goto fallback	fndiff old = new (CALLOUT, identical traces); gates byte-identical, entered: gate-covered, not oracle-verified
+00443f40	2026-12-07	goto restructuring only; goto fallback	fndiff old = new (CALLOUT, identical traces); gates byte-identical, entered: gate-covered, not oracle-verified
+00451d70	2026-12-07	goto restructuring only; goto fallback	fndiff MATCH 3/3 old and new; gates byte-identical
+00462430	2026-12-07	goto restructuring only; goto fallback	fndiff old = new (CALLOUT, identical traces); gates byte-identical, entered: gate-covered, not oracle-verified
+0041b1f0	2026-12-25	never took effect since the hand input of 2026-12-06 was copied over it; replaced by the patch of that hand input	all 1,046 translations byte-identical before and after

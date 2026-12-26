@@ -1,0 +1,4 @@
+# allowed explicit narrowing casts for c2rs --narrow-casts (entry, ordinals), from the a2m site check (narrowcheck.py over
+# RenderDecomp's sites.tsv). Addresses and ordinals only. Sites not listed stay off
+00408d00	4,6
+004090f0	0,1,2,3

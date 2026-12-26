@@ -1,0 +1,11 @@
+# interface	slot	method	params (after this)	ret	deterministic	contract	evidence
+# Class V: COM methods called through the vtable of an object token the host handed out. Only the
+# slots the generated code uses (asm-confirmed). The ring region Lock returns lives in game memory.
+IDirectSoundBuffer	0x10	GetCurrentPosition	ptr play, ptr write	hresult	n	writes the play and write cursors (bytes into the ring); 0	asm 0x40d467
+IDirectSoundBuffer	0x2c	Lock	off, bytes, ptr p1, ptr l1, ptr p2, ptr l2, flags	hresult	y	writes up to two spans of the ring (game-memory addresses) covering bytes from off; 0	asm 0x40d612, 0x40d862
+IDirectSoundBuffer	0x30	Play	res, prio, flags	hresult	y	starts playback (flags 1 = looping); 0	asm 0x40d921
+IDirectSoundBuffer	0x34	SetCurrentPosition	pos	hresult	y	sets the play cursor; 0	asm 0x40d287, 0x40d702
+IDirectSoundBuffer	0x3c	SetVolume	volume	hresult	y	volume in hundredths of dB (0 = full, negative = attenuation); 0	asm 0x40d4e1, 0x4292b5
+IDirectSoundBuffer	0x48	Stop	-	hresult	y	stops playback; 0	asm 0x40d277, 0x40d4a3, 0x40d6da
+IDirectSoundBuffer	0x4c	Unlock	p1, l1, p2, l2	hresult	y	hands the written spans to the stream; 0	asm 0x40d74a, 0x40d771, 0x40d805, 0x40d8f2
+IDirectSound	0x0c	CreateSoundBuffer	ptr desc, ptr out, unk	hresult	y	creates a buffer from the DSBUFFERDESC at desc (size 0x14, flags, bytes, reserved, wave format); writes a new buffer token to out; 0, or an error and no token	asm 0x40d0f5

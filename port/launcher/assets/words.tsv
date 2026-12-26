@@ -1,0 +1,102 @@
+Check	Vérifier	Prüfen	Comprobar	Controllo	Controleren
+Download tools	Télécharger les outils	Werkzeuge laden	Descargar herramientas	Scarica strumenti	Gereedschap laden
+Unpack tools	Extraire les outils	Werkzeuge entpacken	Extraer herramientas	Estrai strumenti	Gereedschap uitpakken
+Install Rust	Installer Rust	Rust installieren	Instalar Rust	Installa Rust	Rust installeren
+Read the game program	Lire le programme du jeu	Spielprogramm lesen	Leer el programa del juego	Leggi il programma	Spelprogramma lezen
+Generate the code	Générer le code	Code erzeugen	Generar el código	Genera il codice	Code maken
+Compile	Compiler	Kompilieren	Compilar	Compila	Compileren
+Install	Installer	Installieren	Instalar	Installa	Installeren
+Checking	Vérification	Prüfen	Comprobando	Controllo in corso	Controleren
+Downloading tools	Téléchargement des outils	Werkzeuge werden geladen	Descargando herramientas	Scaricamento strumenti	Gereedschap wordt geladen
+Unpacking tools	Extraction des outils	Werkzeuge werden entpackt	Extrayendo herramientas	Estrazione strumenti	Gereedschap wordt uitgepakt
+Installing Rust	Installation de Rust	Rust wird installiert	Instalando Rust	Installazione di Rust	Rust wordt geïnstalleerd
+Reading the game program	Lecture du programme du jeu	Spielprogramm wird gelesen	Leyendo el programa del juego	Lettura del programma	Spelprogramma wordt gelezen
+Generating the game code	Génération du code du jeu	Spielcode wird erzeugt	Generando el código del juego	Generazione del codice	Spelcode wordt gemaakt
+Compiling	Compilation	Kompilieren	Compilando	Compilazione	Compileren
+Installing	Installation	Installieren	Instalando	Installazione	Installeren
+Cleaning up	Nettoyage	Aufräumen	Limpiando	Pulizia	Opruimen
+Building	Construction	Bauen	Construyendo	Costruzione	Bouwen
+Disc image	Image du disque	Disc-Abbild	Imagen del disco	Immagine del disco	Schijfkopie
+Disc or folder	Disque ou dossier	Disc oder Ordner	Disco o carpeta	Disco o cartella	Schijf of map
+Own tools	Outils personnels	Eigene Werkzeuge	Herramientas propias	Strumenti propri	Eigen gereedschap
+Quit	Quitter	Beenden	Salir	Esci	Stoppen
+Back	Retour	Zurück	Atrás	Indietro	Terug
+Cancel	Annuler	Abbrechen	Cancelar	Annulla	Annuleren
+Select	Choisir	Auswählen	Elegir	Scegli	Kiezen
+1 Player	1 joueur	1 Spieler	1 jugador	1 giocatore	1 speler
+2 Players	2 joueurs	2 Spieler	2 jugadores	2 giocatori	2 spelers
+Load game	Charger une partie	Spiel laden	Cargar partida	Carica partita	Spel laden
+Setup	Configuration	Konfiguration	Configuración	Configurazione	Instellingen
+Controls	Commandes	Steuerung	Controles	Comandi	Besturing
+Video	Vidéo	Video	Vídeo	Video	Beeld
+Language	Langue	Sprache	Idioma	Lingua	Taal
+Sound	Son	Ton	Sonido	Audio	Geluid
+Game files	Fichiers du jeu	Spieldateien	Archivos del juego	File del gioco	Spelbestanden
+Build again	Reconstruire	Neu bauen	Construir de nuevo	Ricostruisci	Opnieuw bouwen
+Another disc	Autre disque	Andere Disc	Otro disco	Altro disco	Andere schijf
+Take this folder	Prendre ce dossier	Diesen Ordner nehmen	Usar esta carpeta	Usa questa cartella	Deze map gebruiken
+One folder up	Dossier parent	Ein Ordner höher	Carpeta superior	Cartella superiore	Eén map omhoog
+Build	Construire	Bauen	Construir	Costruisci	Bouwen
+Go on building	Continuer	Weiterbauen	Seguir construyendo	Continua	Doorgaan met bouwen
+Stop	Arrêter	Anhalten	Parar	Ferma	Stoppen
+Try again	Réessayer	Noch einmal	Reintentar	Riprova	Opnieuw proberen
+own	personnels	eigene	propias	propri	eigen
+download	télécharger	laden	descargar	scarica	laden
+folder	dossier	Ordner	carpeta	cartella	map
+Your disc, please	Votre disque, s'il vous plaît	Deine Disc, bitte	Tu disco, por favor	Il tuo disco, per favore	Je schijf, alsjeblieft
+Choose your European PC disc of Bugs Bunny & Taz: Time Busters: its disc image (.cue, .bin or .iso), or the inserted disc or a folder with its files. You can also drop it on this window.	Choisissez votre disque PC européen de Bugs Bunny & Taz (Time Busters) : son image (.cue, .bin ou .iso), le disque inséré ou un dossier avec ses fichiers. Vous pouvez aussi le déposer sur cette fenêtre.	Wähle deine europäische PC-Disc von Bugs Bunny & Taz (Time Busters): ihr Abbild (.cue, .bin oder .iso), die eingelegte Disc oder einen Ordner mit ihren Dateien. Du kannst sie auch auf dieses Fenster ziehen.	Elige tu disco europeo para PC de Bugs Bunny y Taz (Time Busters): su imagen (.cue, .bin o .iso), el disco insertado o una carpeta con sus archivos. También puedes soltarlo en esta ventana.	Scegli il tuo disco europeo per PC di Bugs Bunny & Taz (Time Busters): la sua immagine (.cue, .bin o .iso), il disco inserito o una cartella con i suoi file. Puoi anche trascinarlo su questa finestra.	Kies je Europese pc-schijf van Bugs Bunny & Taz (Time Busters): de schijfkopie (.cue, .bin of .iso), de schijf in het station of een map met de bestanden. Je kunt ze ook op dit venster slepen.
+The files are copied once (about 510 MB) and checked. Nothing is sent anywhere.	Les fichiers sont copiés une fois (environ 510 Mo) et vérifiés. Rien n'est envoyé.	Die Dateien werden einmal kopiert (etwa 510 MB) und geprüft. Es wird nichts verschickt.	Los archivos se copian una vez (unos 510 MB) y se comprueban. No se envía nada.	I file vengono copiati una volta (circa 510 MB) e controllati. Non viene inviato nulla.	De bestanden worden één keer gekopieerd (ongeveer 510 MB) en gecontroleerd. Er wordt niets verstuurd.
+Data folder:	Dossier de données :	Datenordner:	Carpeta de datos:	Cartella dei dati:	Gegevensmap:
+Copying the disc	Copie du disque	Die Disc wird kopiert	Copiando el disco	Copia del disco	De schijf wordt gekopieerd
+Building the game	Construction du jeu	Das Spiel wird gebaut	Construyendo el juego	Costruzione del gioco	Het spel wordt gebouwd
+Only once: a few minutes to half an hour, plus the downloads from the official sites.	Une seule fois : de quelques minutes à une demi-heure, plus les téléchargements depuis les sites officiels.	Nur einmal: ein paar Minuten bis eine halbe Stunde, dazu die Downloads von den offiziellen Seiten.	Solo una vez: de unos minutos a media hora, más las descargas de los sitios oficiales.	Solo una volta: da pochi minuti a mezz'ora, più i download dai siti ufficiali.	Eén keer maar: een paar minuten tot een half uur, plus de downloads van de officiële sites.
+Ready to play	Prêt à jouer	Bereit zum Spielen	Listo para jugar	Pronto per giocare	Klaar om te spelen
+There are no saved games yet.	Il n'y a pas encore de partie sauvegardée.	Es gibt noch keine gespeicherten Spiele.	Aún no hay partidas guardadas.	Non ci sono ancora partite salvate.	Er zijn nog geen opgeslagen spellen.
+Player one	Joueur un	Spieler eins	Jugador uno	Giocatore uno	Speler een
+Player two	Joueur deux	Spieler zwei	Jugador dos	Giocatore due	Speler twee
+Controller	Manette	Controller	Mando	Controller	Controller
+Press the new button. Esc: leave it as it is.	Appuyez sur le nouveau bouton. Échap : ne rien changer.	Drücke die neue Taste. Esc: so lassen.	Pulsa el nuevo botón. Esc: dejarlo como está.	Premi il nuovo pulsante. Esc: lascia com'è.	Druk op de nieuwe knop. Esc: zo laten.
+Press the new key. Esc: leave it as it is.	Appuyez sur la nouvelle touche. Échap : ne rien changer.	Drücke die neue Taste. Esc: so lassen.	Pulsa la nueva tecla. Esc: dejarla como está.	Premi il nuovo tasto. Esc: lascia com'è.	Druk op de nieuwe toets. Esc: zo laten.
+The build downloads its tools. If you have them already, or a download does not work, choose their folders here.	La construction télécharge ses outils. Si vous les avez déjà, ou si un téléchargement échoue, choisissez leurs dossiers ici.	Der Bau lädt seine Werkzeuge herunter. Hast du sie schon oder klappt ein Download nicht, wähle hier ihre Ordner.	La construcción descarga sus herramientas. Si ya las tienes, o falla una descarga, elige aquí sus carpetas.	La costruzione scarica i suoi strumenti. Se li hai già, o un download non funziona, scegli qui le loro cartelle.	Het bouwen laadt zijn gereedschap. Heb je dat al, of lukt een download niet, kies hier dan de mappen.
+Stop the build?	Arrêter la construction ?	Den Bau anhalten?	¿Parar la construcción?	Fermare la costruzione?	Stoppen met bouwen?
+Quit during the build?	Quitter pendant la construction ?	Während des Baus beenden?	¿Salir durante la construcción?	Uscire durante la costruzione?	Afsluiten tijdens het bouwen?
+Build again?	Reconstruire ?	Neu bauen?	¿Construir de nuevo?	Ricostruire?	Opnieuw bouwen?
+The game is built from the start, which takes as long as the first time. Your saved games and settings stay.	Le jeu est reconstruit depuis le début, ce qui dure autant que la première fois. Vos parties et réglages sont conservés.	Das Spiel wird von Anfang an gebaut und das dauert so lange wie beim ersten Mal. Deine Spielstände und Einstellungen bleiben.	El juego se construye desde el principio y tarda como la primera vez. Tus partidas y ajustes se conservan.	Il gioco viene ricostruito da capo e ci vuole quanto la prima volta. Le partite e le impostazioni restano.	Het spel wordt helemaal opnieuw gebouwd en dat duurt even lang als de eerste keer. Je opgeslagen spellen en instellingen blijven.
+What is finished is kept; the next build goes on from there.	Ce qui est terminé est conservé ; la prochaine construction reprendra là.	Was fertig ist, bleibt; der nächste Bau macht dort weiter.	Lo terminado se conserva; la próxima construcción seguirá desde ahí.	Ciò che è finito resta; la prossima costruzione riprende da lì.	Wat klaar is blijft bewaard; de volgende keer gaat het daar verder.
+Something went wrong	Un problème est survenu	Etwas ist schiefgegangen	Algo ha fallado	Qualcosa è andato storto	Er ging iets mis
+Not downloaded:	Non téléchargé :	Nicht geladen:	No descargado:	Non scaricato:	Niet geladen:
+The build ended, but the game is not there.	La construction est finie, mais le jeu est introuvable.	Der Bau ist zu Ende, aber das Spiel ist nicht da.	La construcción terminó, pero el juego no está.	La costruzione è finita, ma il gioco non c'è.	Het bouwen is klaar, maar het spel is er niet.
+Run	Avancer	Laufen	Correr	Corri	Rennen
+Down	Bas	Runter	Abajo	Giù	Omlaag
+Left	Gauche	Links	Izquierda	Sinistra	Links
+Right	Droite	Rechts	Derecha	Destra	Rechts
+Jump	Sauter	Springen	Saltar	Salta	Springen
+Kick / Spin	Coup de pied / Tourbillon	Treten / Wirbeln	Patada / Giro	Calcio / Vortice	Schoppen / Tollen
+Sneak / Pull a face	Marcher sans bruit / Grimace	Schleichen / Grimasse	Sigilo / Mueca	Furtivo / Smorfia	Sluipen / Gek gezicht
+Call Bugs / Taz	Appeler Bugs / Taz	Bugs / Taz rufen	Llamar a Bugs / Taz	Chiama Bugs / Taz	Bugs / Taz roepen
+Switch player	Changer de joueur	Spieler wechseln	Cambiar de jugador	Cambia giocatore	Speler wisselen
+Action	Action	Aktion	Acción	Azione	Actie
+Camera left	Caméra à gauche	Kamera links	Cámara a la izquierda	Telecamera a sinistra	Camera links
+Camera right	Caméra à droite	Kamera rechts	Cámara a la derecha	Telecamera a destra	Camera rechts
+Keyboard: player one	Clavier : joueur un	Tastatur: Spieler eins	Teclado: jugador uno	Tastiera: giocatore uno	Toetsenbord: speler een
+Keyboard: player two	Clavier : joueur deux	Tastatur: Spieler zwei	Teclado: jugador dos	Tastiera: giocatore due	Toetsenbord: speler twee
+Controller buttons	Boutons de la manette	Controller-Tasten	Botones del mando	Pulsanti del controller	Controllerknoppen
+Music	Musique	Musik	Música	Musica	Muziek
+Sound effects	Effets sonores	Geräusche	Efectos de sonido	Effetti sonori	Geluidseffecten
+The game did not end properly.	Le jeu ne s'est pas terminé correctement.	Das Spiel wurde nicht richtig beendet.	El juego no terminó correctamente.	Il gioco non è terminato correttamente.	Het spel is niet goed afgesloten.
+The game did not start:	Le jeu n'a pas démarré :	Das Spiel ist nicht gestartet:	El juego no arrancó:	Il gioco non si è avviato:	Het spel is niet gestart:
+Delete build files	Supprimer les fichiers de construction	Baudateien löschen	Borrar los archivos de construcción	Elimina i file di costruzione	Bouwbestanden wissen
+Delete build files?	Supprimer les fichiers de construction ?	Baudateien löschen?	¿Borrar los archivos de construcción?	Eliminare i file di costruzione?	Bouwbestanden wissen?
+Delete	Supprimer	Löschen	Borrar	Elimina	Wissen
+The tools and leftovers of the build are deleted, 4 to 5 GB. The game, your saved games and settings stay. A later build, after an update for example, downloads the tools again and asks for your disc.	Les outils et les restes de la construction sont supprimés, 4 à 5 Go. Le jeu, vos parties et vos réglages sont conservés. Une construction ultérieure, après une mise à jour par exemple, retélécharge les outils et demandera votre disque.	Die Werkzeuge und Reste des Baus werden gelöscht, 4 bis 5 GB. Das Spiel, deine Spielstände und Einstellungen bleiben. Ein späterer Bau, zum Beispiel nach einem Update, lädt die Werkzeuge neu und fragt nach deiner CD.	Se borran las herramientas y los restos de la construcción, de 4 a 5 GB. El juego, tus partidas y ajustes se conservan. Una construcción posterior, por ejemplo tras una actualización, vuelve a descargar las herramientas y pedirá tu disco.	Gli strumenti e i resti della costruzione vengono eliminati, da 4 a 5 GB. Il gioco, le partite e le impostazioni restano. Una costruzione successiva, per esempio dopo un aggiornamento, scarica di nuovo gli strumenti e chiederà il disco.	Het gereedschap en de resten van het bouwen worden gewist, 4 tot 5 GB. Het spel, je opgeslagen spellen en instellingen blijven. Een volgende keer bouwen, bijvoorbeeld na een update, laadt het gereedschap opnieuw en vraagt om je schijf.
+The build files are deleted.	Les fichiers de construction sont supprimés.	Die Baudateien sind gelöscht.	Los archivos de construcción se han borrado.	I file di costruzione sono stati eliminati.	De bouwbestanden zijn gewist.
+The game is ready	Le jeu est prêt	Das Spiel ist fertig	El juego está listo	Il gioco è pronto	Het spel is klaar
+Keep	Conserver	Behalten	Conservar	Conserva	Bewaren
+Delete the build files? They take {} GB. The game, your saved games and settings stay. A later update downloads the tools again and asks for your disc.	Supprimer les fichiers de construction ? Ils occupent {} Go. Le jeu, vos parties et vos réglages sont conservés. Une mise à jour ultérieure retélécharge les outils et demandera votre disque.	Baudateien löschen? Sie belegen {} GB. Das Spiel, deine Spielstände und Einstellungen bleiben. Ein späteres Update lädt die Werkzeuge neu und fragt nach deiner CD.	¿Borrar los archivos de construcción? Ocupan {} GB. El juego, tus partidas y ajustes se conservan. Una actualización posterior vuelve a descargar las herramientas y pedirá tu disco.	Eliminare i file di costruzione? Occupano {} GB. Il gioco, le partite e le impostazioni restano. Un aggiornamento successivo scarica di nuovo gli strumenti e chiederà il disco.	Bouwbestanden wissen? Ze nemen {} GB in. Het spel, je opgeslagen spellen en instellingen blijven. Een latere update laadt het gereedschap opnieuw en vraagt om je schijf.
+The download stopped	Le téléchargement s'est arrêté	Der Download wurde unterbrochen	La descarga se ha interrumpido	Il download si è interrotto	De download is gestopt
+The game has to be built again, which needs your disc once more. Choose its disc image (.cue, .bin or .iso), or the inserted disc or a folder with its files.	Le jeu doit être reconstruit, ce qui demande encore une fois votre disque. Choisissez son image disque (.cue, .bin ou .iso), ou le disque inséré ou un dossier avec ses fichiers.	Das Spiel muss neu gebaut werden, dafür wird deine CD noch einmal gebraucht. Wähle ihr Abbild (.cue, .bin oder .iso), die eingelegte CD oder einen Ordner mit ihren Dateien.	Hay que construir el juego de nuevo, y para ello se necesita tu disco una vez más. Elige su imagen de disco (.cue, .bin o .iso), el disco insertado o una carpeta con sus archivos.	Il gioco deve essere costruito di nuovo e serve ancora una volta il tuo disco. Scegli la sua immagine disco (.cue, .bin o .iso), il disco inserito o una cartella con i suoi file.	Het spel moet opnieuw worden gebouwd en daarvoor is je schijf nog een keer nodig. Kies de schijfkopie (.cue, .bin of .iso), de geplaatste schijf of een map met de bestanden.
+A file of the game is missing or damaged; your disc is needed once more to make it again. Choose its disc image (.cue, .bin or .iso), or the inserted disc or a folder with its files.	Un fichier du jeu manque ou est endommagé ; votre disque est nécessaire encore une fois pour le refaire. Choisissez son image disque (.cue, .bin ou .iso), ou le disque inséré ou un dossier avec ses fichiers.	Eine Datei des Spiels fehlt oder ist beschädigt; um sie neu zu erstellen, wird deine CD noch einmal gebraucht. Wähle ihr Abbild (.cue, .bin oder .iso), die eingelegte CD oder einen Ordner mit ihren Dateien.	Falta un archivo del juego o está dañado; para crearlo de nuevo se necesita tu disco una vez más. Elige su imagen de disco (.cue, .bin o .iso), el disco insertado o una carpeta con sus archivos.	Un file del gioco manca o è danneggiato; per ricrearlo serve ancora una volta il tuo disco. Scegli la sua immagine disco (.cue, .bin o .iso), il disco inserito o una cartella con i suoi file.	Een bestand van het spel ontbreekt of is beschadigd; om het opnieuw te maken is je schijf nog een keer nodig. Kies de schijfkopie (.cue, .bin of .iso), de geplaatste schijf of een map met de bestanden.
+Only the game's program is read from it. Your saved games and settings stay.	Seul le programme du jeu y est lu. Vos parties et vos réglages sont conservés.	Nur das Programm des Spiels wird davon gelesen. Deine Spielstände und Einstellungen bleiben.	Solo se lee de él el programa del juego. Tus partidas y ajustes se conservan.	Ne viene letto solo il programma del gioco. Le partite e le impostazioni restano.	Alleen het programma van het spel wordt ervan gelezen. Je opgeslagen spellen en instellingen blijven.
+Play the installed version	Jouer à la version installée	Installierte Version spielen	Jugar la versión instalada	Gioca la versione installata	Geïnstalleerde versie spelen
+This is the version from before the update. The update goes on at the next start.	C'est la version d'avant la mise à jour. La mise à jour reprendra au prochain démarrage.	Das ist die Version von vor dem Update. Das Update geht beim nächsten Start weiter.	Esta es la versión anterior a la actualización. La actualización seguirá en el próximo inicio.	Questa è la versione precedente all'aggiornamento. L'aggiornamento riprende al prossimo avvio.	Dit is de versie van vóór de update. De update gaat verder bij de volgende start.
+once more, with more time	encore une fois, avec plus de temps	noch einmal, mit mehr Zeit	una vez más, con más tiempo	ancora una volta, con più tempo	nog een keer, met meer tijd

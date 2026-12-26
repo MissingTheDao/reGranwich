@@ -1,0 +1,6 @@
+# copy of a2m-engine/crates/a2m-clocklaw, commit 16ce7a3; fixes go there first, then the copy is renewed (tools/release/collect_shared.py)
+# changed in the copy: Cargo.toml only (paths of the neighbouring crates, entries of tests and examples that are not copied)
+# licence: MIT OR Apache-2.0; files and sha256 (sha256sum -c VENDORED, comment lines ignored):
+4cda9d3177c819118b0322ee9aee0e816335e4010ba7bcf1633de405258ca5cc  Cargo.toml
+a004600b277e4ea282b7020f709173f055a87b18d4a436bed9c0732574c7b7de  src/lib.rs
+30a96c7c10653972df9093a585604863ee50bbc81ac0e6637edc468372dc3f77  src/sound.rs

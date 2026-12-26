@@ -1,0 +1,37 @@
+# EU address	name	use	evidence	confirmed
+# C-library functions called from GL-path game code (29). Identified from the debug CRT's own assert source names
+# (debug build: "<file>.c" strings), exact/near LiT pairs, or the decompile; every mapping is checked by fndiff
+# against its helper before it counts. use: crt (helper on Mem), host (host trait), identify (not yet identified).
+0046b0c0	malloc	crt	calls __nh_malloc_dbg(n, new-handler flag, _NORMAL_BLOCK)	decompile
+0046ba30	free	crt	calls 0x46ba50(p, 1) = _free_dbg(p, _NORMAL_BLOCK) (dbgheap.c)	decompile
+0046d420	sprintf	crt	assert strings "sprintf.c"; varargs	debug-name
+0046e290	atoi	crt	wraps 0x46e190 = atol (skip isspace, sign, digits)	decompile
+0046cec0	memcpy	crt	near pair LiT 0x451a90; (dst, src, n) -> dst	pair-near (fndiff to confirm)
+0046ebe0	ldexp	crt	frexp 0x477560 + exponent add + set-exp 0x4774a0, overflow/underflow handlers with op 0x19 (MSVC ldexp); caller 0x4290a0 is the 80-bit extended converter	decompile
+0046f030	identify	identify	32-byte character bitmap (strpbrk/strspn family)	-
+00480020	_strlwr	crt	"strlwr.c"	debug-name
+00480120	_strupr	crt	"strupr.c"	debug-name
+0046e5b0	sscanf	crt	"sscanf.c"; varargs	debug-name
+0046def0	_putenv	host	"putenv.c" (process environment)	debug-name
+0046e810	_tzset	host	"tzset.c" (time zone)	debug-name
+0046e740	_strtime	host	GetLocalTime -> "hh:mm:ss"	decompile
+0046e670	_strdate	host	GetLocalTime -> "mm/dd/yy"	decompile
+0046de50	fopen	host	"fopen.c"; exact pair LiT 0x450740 (host file_open)	debug-name + pair-exact
+0046cd10	fclose	host	"fclose.c"; LiT 0x450500 (call pair)	debug-name
+0046cb40	fread	host	_filbuf.c below it; (buf, size, count, FILE*); LiT 0x4508f0	debug-name
+0046d200	fwrite	host	_flsbuf.c below it; (buf, size, count, FILE*); LiT 0x4505c0	debug-name
+0046e3e0	rewind	host	"rewind.c"; near pair LiT 0x450a30	debug-name + pair-near
+0046e2b0	fgets	host	"fgets.c"; LiT 0x450da0	debug-name
+00480220	_fileno	host	returns FILE->_file (+0x10)	decompile
+0046d520	_lseek	host	(fh, offset, origin) with __dosmaperr	decompile
+0046d610	_read	host	asm 0x40d63e: reads count bytes from fh [obj+0x24] into the stream buffer [obj+0x2c], compares the return with the count, advances [obj+0x28]	asm
+0046ef40	_close	host	file-handle table check + __dosmaperr	decompile
+0046eea0	_filelength	host	_lseek(cur) / _lseek(end) / restore	decompile
+0046eb90	rename	host	MoveFileA + GetLastError	decompile
+0046cdf0	acos	crt	exact pair LiT 0x451530	pair-exact
+0046c8f0	pow	crt	exact pair LiT 0x451310	pair-exact
+0046cb10	_chkstk	crt	exact pair LiT 0x450e20	pair-exact
+0046afe0	rand	crt	MSVC LCG (x * 0x343fd + 0x269ec3, >> 16 & 0x7fff), state at 0x4cf26c (_holdrand)	decompile
+0047bcf0	_open	host	Ghidra names it FID_conflict___open (cdecl, varargs)	decompile-name
+0046e0d0	_chdir	host	SetCurrentDirectoryA + SetEnvironmentVariableA("=C:") (decompile); called by 0x414550 with the registry install path: loadio's working directory	decompile
+0046e000	getenv	host	"getenv.c" (_getenv_lk, unlocked; Ghidra: FID_conflict___getenv_lk): the process environment; the host keeps the variables _putenv set (the capture environment holds none the game reads)	decompile-name

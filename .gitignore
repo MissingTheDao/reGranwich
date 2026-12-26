@@ -1,0 +1,4 @@
+# made on your computer from your own disc: never part of this repository
+/port/sim/src/gen/
+/port/target/
+__pycache__/

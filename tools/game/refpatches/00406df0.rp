@@ -1,0 +1,8 @@
+refpatch 1
+src ec9f69253f73de1604b60feaeba93da5e66aaf02874eafcf5d51530885558fa1
+out b99c940d1550b8b82a4647a4d79455cc90107b58bad89d89bb114840d188ca31
+lines 32
+:
+=2-18
+: @19.0.8 "CALL_PTR1((u" @2.24.27 ")" @5.8.14 "," @19.18.25
+=20-32

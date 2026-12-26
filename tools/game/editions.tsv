@@ -1,0 +1,4 @@
+# edition	exe sha256	label	role
+eu	63483ea5205b8982e384e0b1863624cb8df4fce1601d0cd74393e5b69ecf78c1	Europe re-release 1.0.3.0 (linked 2000-11-17)	built
+usa	01912902f9ebc3f745ab966bbbb474629f05b5f0bfba8d035247b1cd11da3cac	USA 1.0.3.0 (linked 2000-11-27)	known, not built
+ps1-usa	ebdc822b986670d966886b72a20167d4e8d838a235bfb09c59335d20f1fe4388	PlayStation USA (En/Fr/Es) SLUS-01144	known, not built

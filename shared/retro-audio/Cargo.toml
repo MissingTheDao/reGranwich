@@ -1,0 +1,21 @@
+[package]
+name = "retro-audio"
+version = "0.2.5"
+edition = "2024"
+rust-version = "1.99"
+publish = false
+license = "MIT OR Apache-2.0"
+description = "Engine-neutral software audio core: real-time-safe mixer, console ADPCM decoders, DS3D-style 3D and an EAX2-parameter reverb"
+
+[features]
+default = ["cpal"]
+cpal = ["dep:cpal"]
+sdl3 = ["dep:sdl3-sys"]
+
+[dependencies]
+cpal = { version = "0.18", optional = true }
+sdl3-sys = { version = "0.7", optional = true }
+
+[profile.test]
+opt-level = 2
+

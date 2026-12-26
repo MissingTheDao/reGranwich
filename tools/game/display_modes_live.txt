@@ -1,0 +1,5 @@
+# The display-mode list of reGranwich LIVE runs: every size the game checks with
+# 0x42f880 (320x240, 512x384, 640x480, 800x600, 1024x768 at 16 bpp, the depth it asks for) plus their 32-bpp twins, so
+# the game's own config / Video page choice decides the size on every machine; the presenter scales. Gate and dry runs
+# use display_modes.txt (the capture's list) and fail loudly with this one. Today both lists hold the same modes.
+320x240x16@60,512x384x16@60,640x480x16@60,800x600x16@60,1024x768x16@60,320x240x32@60,512x384x32@60,640x480x32@60,800x600x32@60,1024x768x32@60

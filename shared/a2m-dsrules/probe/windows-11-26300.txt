@@ -1,0 +1,38 @@
+dsprobe.exe on Windows 11 Pro 26H2, build 26300.10251, 2026-12-25; default sound device: a virtual cable
+cooperative level: 0
+status new: 0
+status looping: 0x5
+position while playing: play 0xe50 write 0x18a4, lead 2644 bytes of 88200 per second
+play again without looping: 0, status 0x1, position 0xe50
+after stop: status 0, position 0x2d50, 60 ms later 0x2d50, write 0x2d50
+set position 0x103: 0, now 0x100
+set position = size: 0x80070057, now 0x100
+set position past the size: 0x80070057, now 0x100
+one-shot 400 ms after its end: status 0, position 0, write 0
+frequency 0: 0, now 22050
+frequency 99: 0x80070057, now 22050
+frequency 100: 0, now 100
+frequency 100000: 0, now 100000
+frequency 100001: 0, now 100001
+frequency 200000: 0, now 200000
+frequency 200001: 0x80070057, now 200000
+frequency without control, in range 0x8878001e, out of range 0x80070057
+frequency on the primary buffer: 0x8878001e
+pan -10001: 0x80070057, without control 0x80070057
+pan -10000: 0, without control 0x8878001e
+pan 10000: 0, without control 0x8878001e
+pan 10001: 0x80070057, without control 0x80070057
+volume -10001: 0x80070057, without control 0x80070057
+volume -10000: 0, without control 0x8878001e
+volume 0: 0, without control 0x8878001e
+volume 1: 0x80070057, without control 0x80070057
+lock over the end (offset 0x3ff0, bytes 0x20, flags 0): 0, first set 0x10, second set 0x10
+lock up to the end (offset 0x3ff0, bytes 0x10, flags 0): 0, first set 0x10, second null 0
+lock offset = size (offset 0x4000, bytes 0x4, flags 0): 0x80070057, first null 0, second null 0
+lock offset past the size (offset 0x4004, bytes 0x4, flags 0): 0x80070057, first null 0, second null 0
+lock more than the buffer (offset 0, bytes 0x4001, flags 0): 0x80070057, first null 0, second null 0
+lock nothing (offset 0x10, bytes 0, flags 0): 0x80070057, first null 0, second null 0
+lock from the write cursor (offset 0x10, bytes 0x4, flags 1): 0, first set 0x4, second null 0
+lock entire buffer from 0x800 (offset 0x800, bytes 0x4, flags 2): 0, first set 0x3800, second set 0x800
+lock entire buffer, offset = size (offset 0x4000, bytes 0x4, flags 2): 0x80070057, first null 0, second null 0
+done

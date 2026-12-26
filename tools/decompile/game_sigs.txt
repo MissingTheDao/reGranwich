@@ -1,0 +1,42 @@
+# Game functions Ghidra types void although their callers read EAX after the call (evidence: c2rs-generated callers
+# cast the result, rustc E0605; bodies end in a C-library call whose value is left in EAX). For ApplyCrtSigs.java.
+# Each one is confirmed by fndiff (return value compared) when it enters the ledger.
+0040fc40 int ptr uint
+0040fce0 ptr ptr ptr
+0040fd80 int int int int
+0040fda0 int uint uint uint
+004140e0 int uint uint uint
+00443bf0 int uint int uint ptr
+004608a0 int ptr int
+0040da20 uint ptr ptr
+# 0x40d050 (sound stream buffer setup) takes 6 cdecl arguments: both callers push 6 and clean 0x18; the body tests the
+# 6th (a caller-owned data buffer, else it allocates one). Ghidra's 5 came from treating the COM call at 0x40d0f5 as cdecl.
+0040d050 int ptr ptr ptr ptr ptr ptr
+# COM class fix: own parameter counts from the callers' pushes and cleanup (fn_params.tsv),
+# where Ghidra's count came out short because it typed the COM calls in the body as cdecl.
+0040d440 uint ptr uint uint
+0040eaa0 uint ptr ptr ptr ptr
+00429e50 void ptr uint
+0040ee50 uint ptr uint
+# Own parameter counts shorter than what callers push and clean up (all generated functions, survey 2026-12-05):
+# Ghidra's locked short signature turned a read parameter into a stack local (0x42c910 wrote its result table through
+# an uninitialized local instead of its argument). Only functions whose body reads the extra parameter get it; the
+# others (0x406d90, 0x40aca0, 0x40fb70, 0x40fc30, 0x40fc40, 0x465af0, 0x465c80) keep the parameters they read, since
+# a declared unused parameter makes callers that push fewer read their own return address.
+00406d90 uint ptr
+0040aca0 uint
+0040fb70 uint
+0040fc30 uint
+0042c910 void ptr
+004347c0 uint ushort uint
+00465af0 void int ptr int
+00465c80 void int int byte
+# 0x40ae00 (printf-style log, 165 callers, 1-3 pushes) left as is: varargs would change every call; the call log matches.
+# M2a (2026-12-06): 0x416e30 (menu.men item parser) returns the next item's offset: the single RET reloads EAX from
+# its local at [ESP+0x58] (0x418283) after writing '[' there; 0x4182b0 loops on it (for (p = f(h,0,n); p; p = f(h,p,n))).
+00416e30 int int int int
+# 0x406840 (room draw: portal walk): argument 1 is the room's draw-list pointer. 0x406861 loads it as an integer (mov esi) and
+# uses it as the base of +0x38..+0x50; only later the same stack slot holds a float bound (0x406aa7 / 0x406aad fstp). Ghidra
+# gave the whole slot the float type, so the port passed the address as a float: 24 bits, rounded to a multiple of 32, and a
+# level whose list was not so aligned drew no world (AZQ01, TRCA01; found 2026-12-23).
+00406840 void int ushort ushort

@@ -1,0 +1,7 @@
+# copy of a2m-engine/crates/a2m-gdi, commit 16ce7a3; fixes go there first, then the copy is renewed (tools/release/collect_shared.py)
+# changed in the copy: Cargo.toml only (paths of the neighbouring crates, entries of tests and examples that are not copied)
+# licence: MIT OR Apache-2.0; files and sha256 (sha256sum -c VENDORED, comment lines ignored):
+c5d1badd85b86fed14a6e48e00325e0625d258aa242e0be16f714311a108018a  Cargo.toml
+8f86eca0b3bcd937722c1f8dc0a3b3addc6242abd1d3f8b7addeeef880534767  src/gdi.rs
+1caff422e5500c788c198554b352fb8aa15a5df4bcfa9ff0e9ab9f6cecc8dd42  src/lib.rs
+feb354a4ae239f36c83daa40481ab39b4f4ee2a2c27a2c0fe02c81231e37ce4c  src/text.rs

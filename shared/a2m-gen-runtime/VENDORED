@@ -1,0 +1,12 @@
+# copy of a2m-engine/crates/a2m-gen-runtime, commit 16ce7a3; fixes go there first, then the copy is renewed (tools/release/collect_shared.py)
+# changed in the copy: Cargo.toml only (paths of the neighbouring crates, entries of tests and examples that are not copied)
+# licence: MIT OR Apache-2.0; ldexp: MIT (musl), LICENSES/musl-MIT.txt; files and sha256 (sha256sum -c VENDORED, comment lines ignored):
+d5f5b892284fe9caa988123024f212e2bd8ddefbe3bd7d778e33ed50cf2c6538  Cargo.toml
+6214d86089283008d030f5e4d4bd5103353c0998ffe35d4713dc16787db8f8c8  LICENSES/musl-MIT.txt
+cc35d13440ae1158403e78b3592b8f3ebf147746f198add5bea7716708a3750e  src/calls.rs
+9171a09707968017c77a60f5b5f25f0b7380cd19d07e5254654c929899b2addb  src/crt.rs
+9e05862cb1ff03cc8eb0d4d53c01e4d67113c1ed7e4bb81309b7d19d285f0cb6  src/hostreplay.rs
+0366d77882b80632b3b6395fcb5f72ae34f3ce9ecafdca4b34da13ee3fd16488  src/lib.rs
+031cc53c42122bc34575b692813f01c83818cdb5eabcd7ac7655c30854727ff1  src/mem.rs
+d2c86b8b542386b3332ff3200c64608c6acf17372e15c1bb130926fb6f04175f  src/pages.rs
+fe09d575ba1757df0408d0d043b1e609bf7939c5b7607846e934ef39c665945c  src/x87oracle.rs

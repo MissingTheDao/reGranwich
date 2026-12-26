@@ -1,0 +1,9 @@
+# copy of a2m-engine/crates/a2m-dsrules, commit 16ce7a3; fixes go there first, then the copy is renewed (tools/release/collect_shared.py)
+# changed in the copy: Cargo.toml only (paths of the neighbouring crates, entries of tests and examples that are not copied)
+# licence: MIT OR Apache-2.0; files and sha256 (sha256sum -c VENDORED, comment lines ignored):
+4c8d05a86a44efdf25362eb0516d2d60f98ce9a7ac626741fdfe367a8ce02e30  Cargo.toml
+1c831097c0df4265c9f126534ffb4efa5d22ddf3a89c6a452d5e3339fc6d9e41  build.rs
+795889046cd548028b5be9c2409c99787e97c254b8f3dcd4376720853e4816c4  probe/dsprobe.c
+102c0b159de7d8a694b46ae433ebc05eaa33d8db92546f7378b92bdf6ae0c1c2  probe/windows-11-26300.txt
+8c12cd25a2d0c16254358f432efa50631624e374d907a0422b2c128fd03ad573  src/lib.rs
+018680c9bb98bfd410963ea14531d69e9f3663063ada5bcac4b47375589fc660  src/tests.rs

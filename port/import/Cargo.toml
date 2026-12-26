@@ -1,0 +1,8 @@
+[package]
+name = "regranwich-import"
+version = "0.1.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+description = "Takes the game's files from the player's own disc or disc image"
+
+[dependencies]

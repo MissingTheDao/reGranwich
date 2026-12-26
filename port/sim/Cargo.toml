@@ -1,0 +1,14 @@
+[package]
+name = "sim"
+version = "0.1.0"
+edition = "2021"
+description = "reGranwich: Time Busters' generated game code on the shared runtime"
+
+[dependencies]
+a2m-gen-runtime = { path = "../../shared/a2m-gen-runtime" }
+
+[features]
+release = ["a2m-gen-runtime/release"]
+# tooling: the native x87 oracle comparer (examples/x87cmp.rs); never in a player build
+x87-oracle = ["a2m-gen-runtime/x87-oracle"]
+

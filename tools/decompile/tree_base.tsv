@@ -1,0 +1,12 @@
+# functions translated from an earlier decompile than dec3 (their reference patches and checks were made on it; 11 since 2026-12-04, found 2026-12-25): entry, folder
+00416590	dec2
+00416710	dec2n
+00418600	dec2n
+004195e0	dec2
+00419950	dec2
+0041a6e0	dec2
+0041adc0	dec2
+0041b1f0	dec2
+0041b520	dec2
+0041bc40	dec2
+0041c0f0	dec2

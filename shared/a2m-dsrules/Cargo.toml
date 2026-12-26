@@ -1,0 +1,12 @@
+[package]
+name = "a2m-dsrules"
+version = "0.1.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+description = "a2m-engine: the DirectSound buffer rules (measured on Windows, versioned) shared by every port's DirectSound host, the originals' trace doubles and mixers, with the position laws kept apart. Game-agnostic, std only, no dependencies."
+
+[dependencies]
+
+[features]
+# opt-in drift check against reNowhere's frozen copy (build.rs reads RENOWHERE_DSMODEL = path of its sim/src/dsmodel.rs)
+renowhere-drift = []

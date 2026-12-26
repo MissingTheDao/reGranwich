@@ -1,0 +1,4 @@
+# copy of a2m-engine/win/dinput-replay/src/pad.rs, commit 16ce7a3; fixes go there first, then the copy is renewed (tools/release/collect_shared.py)
+# changed in the copy: nothing
+# licence: MIT OR Apache-2.0; files and sha256 (sha256sum -c VENDORED, comment lines ignored):
+0eb6c45f6f9487ba71f9a9b4ef1beec7fdd40ba39b13550af7219cc1fce8ac27  pad.rs

@@ -1,0 +1,10 @@
+[package]
+name = "a2m-dsmix"
+version = "0.1.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+description = "a2m-engine: DirectSound mixer core for a port's live mode. A port's DirectSound host sends neutral events once per step (buffer stores, Unlock writes, voice states with the sound law's buffer state); the audio thread keeps its own copies and mixes them on the law's clock with retro-audio's resampler, trimming for the device clock's drift. No COM, tokens or game addresses."
+
+[dependencies]
+a2m-clocklaw = { path = "../a2m-clocklaw" }
+retro-audio = { path = "../retro-audio", default-features = false }

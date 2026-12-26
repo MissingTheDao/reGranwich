@@ -1,0 +1,25 @@
+[package]
+name = "render"
+version = "0.1.0"
+edition = "2021"
+description = "reGranwich native hosts: loadio (C library files and heap), then window, GL, input, sound"
+
+[dependencies]
+sim = { path = "../sim" }
+a2m-gen-runtime = { path = "../../shared/a2m-gen-runtime" }
+a2m-clocklaw = { path = "../../shared/a2m-clocklaw" }
+a2m-dsmix = { path = "../../shared/a2m-dsmix" }   # live DirectSound mixer core
+retro-audio = { path = "../../shared/retro-audio", default-features = false, features = ["sdl3"] }   # live audio output (the shared local tree)
+a2m-dsrules = { path = "../../shared/a2m-dsrules" }   # the shared DirectSound v1 rule table
+# GL render host (frames): local branches projective-texcoords of the shared crates (glTexCoord4), worktrees in
+# ~/Projects/retro-*-regranwich until they are released; then the published versions
+a2m-gdi = { path = "../../shared/a2m-gdi" }   # software GDI + text (fontdue), moved to a2m 2026-12-06
+retro-cores = { path = "../../shared/retro-cores" }   # busy threads on the fast cores
+retro-hfr = { path = "../../shared/retro-hfr" }   # display pacing (smooth frames: shared local crate)
+retro-sdl = { path = "../../shared/retro-sdl" }   # live gamepads (branch rg-latch; sdlwin.rs note: gamepads via retro-sdl)
+sdl3-sys = "=0.7.3"   # live window + keyboard (sdlwin.rs), the engine family's pin; gamepads via retro-sdl
+retro-gl11 = { path = "../../shared/retro-gl11" }
+retro-wgpu = { path = "../../shared/retro-wgpu" }
+
+[dev-dependencies]
+regranwich-import = { path = "../import" }   # writes the data file the tests read (image.rs)

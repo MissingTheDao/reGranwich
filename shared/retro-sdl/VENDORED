@@ -1,0 +1,10 @@
+# copy of retro-sdl-regranwich, commit 21a0cef; fixes go there first, then the copy is renewed (tools/release/collect_shared.py)
+# changed in the copy: Cargo.toml only (paths of the neighbouring crates, entries of tests and examples that are not copied)
+# licence: MIT OR Apache-2.0; files and sha256 (sha256sum -c VENDORED, comment lines ignored):
+e8d3e6a3b581a7d447e4472902a5d5029fc1d8af425704956988b6e27431b629  Cargo.toml
+a6cba85bc92e0cff7a450b1d873c0eaa2e9fc96bf472df0247a26bec77bf3ff9  LICENSE-APACHE
+e4a24bea534443216474881a1f4600c3ad8cd2ed5a93536e5492896481e7567c  LICENSE-MIT
+6dfcd5d5ed2926e80ef1ecd3341b526a56d0dc8a3db920664d254c6f3317d38f  README.md
+2f3bfa1cc3867aab1b9a93f47df270a536b26fa59e686f626da79d50d369cd08  rust-toolchain.toml
+684e2ecfb46fca91fd2bf488bf8865b727220538e6d40c9e555764e8d899bd88  src/gamepad.rs
+5da047c969f4a2fc69d96fb2e1392139305d79c6b95ebafd0b32fedcc05b8bb7  src/lib.rs

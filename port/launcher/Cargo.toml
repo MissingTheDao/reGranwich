@@ -1,0 +1,20 @@
+[package]
+name = "regranwich-launcher"
+version = "0.1.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+description = "reGranwich's launcher: takes the game's files from the player's own disc, builds the game and starts it"
+
+[[bin]]
+name = "regranwich"
+path = "src/main.rs"
+
+[features]
+# SDL3 built from source and linked into the program (Windows: no SDL3.dll next to it)
+static = ["sdl3-sys/build-from-source-static"]
+
+[dependencies]
+regranwich-import = { path = "../import" }
+flate2 = { version = "1.1", default-features = false, features = ["rust_backend"] }   # unzip.rs
+fontdue = "0.9"   # the letters: the font on the player's disc, and Noto Sans (assets/fonts) before there is one
+sdl3-sys = "=0.7.3"   # window, pictures, controllers and file windows; the version the game uses

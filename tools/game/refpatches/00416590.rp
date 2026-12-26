@@ -1,0 +1,9 @@
+refpatch 1
+src 033a48c0715b18aa02c31bda461e7a6c679206884caabbed2d2beec2bf96f6b4
+out 84d4fddb9d6f17ae77fbee42b3e9539e0cd853389b855010dd41843f38a8c038
+lines 60
+=2-13
+:
+=15-38
+: @39.0.17 "(double)" @41.25.35 "x * (double)_" @45.17.25 "13c" @57.39.42
+=40-61

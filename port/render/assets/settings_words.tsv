@@ -1,0 +1,41 @@
+# Words of the port's settings pages, our own text. kind: label (right-aligned at x 10), value (left-aligned at x 20), centre (header, note, list row). Checked by tools/game/settings_words.py
+id	kind	en	fr	de	es	it	pt	nl
+more	label	more settings	autres réglages	weitere optionen	más opciones	altre opzioni	mais opçÕes	meer opties
+picture	centre	picture	image	bild	imagen	immagine	imagem	beeld
+controls	centre	controls	commandes	steuerung	controles	comandi	controles	besturing
+advanced	centre	advanced	avancé	erweitert	avanzado	avanzate	avançado	geavanceerd
+look	label	look	aspect	darstellung	aspecto	aspetto	aparência	weergave
+widescreen	label	widescreen	écran large	breitbild	pantalla ancha	schermo largo	tela larga	breedbeeld
+smooth	label	smooth motion	mouvement fluide	flüssige bewegung	movimiento fluido	movimento fluido	movimento suave	vloeiend beeld
+distance	label	view distance	distance de vue	sichtweite	distancia de visión	distanza visiva	distância de visão	kijkafstand
+edges	label	edge smoothing	lissage des bords	kantenglättung	bordes suaves	bordi lisci	bordas suaves	gladde randen
+brightness	label	brightness	luminosité	helligkeit	brillo	luminosità	brilho	helderheid
+rstick	label	right stick camera	caméra stick droit	kamera rechter stick	cámara stick derecho	camera stick destro	câmera stick direito	camera rechterstick
+rreverse	label	reverse camera	inverser caméra	kamera umgekehrt	invertir cámara	inverti camera	inverter câmera	camera omgekeerd
+buttons	label	button pictures	images des boutons	tastenbilder	dibujos de botones	immagini dei tasti	figuras dos botÕes	knopplaatjes
+jump	label	jump help	aide au saut	sprunghilfe	ayuda de salto	aiuto nel salto	ajuda no pulo	springhulp
+vibration	label	vibration	vibrations	vibration	vibración	vibrazione	vibração	trilling
+textures	label	clean textures	textures nettes	saubere texturen	texturas limpias	texture pulite	texturas limpas	schone texturen
+letters	label	sharp letters	lettres nettes	scharfe schrift	letras nítidas	lettere nitide	letras nítidas	scherpe letters
+hud	label	panel at the edges	tableau aux bords	anzeige am rand	panel en los bordes	pannello ai bordi	painel nas bordas	paneel aan de rand
+wake	label	wide activation	activation large	weite aktivierung	activación amplia	attivazione ampia	ativação ampla	brede activering
+unplug	label	pause if unplugged	pause si débranchée	pause ohne gamepad	pausa sin mando	pausa senza pad	pausa sem controle	pauze zonder pad
+yes	value	yes	oui	ja	sí	sì	sim	ja
+no	value	no	non	nein	no	no	não	nee
+original	value	original	original	original	original	originale	original	origineel
+modern	value	modern	moderne	modern	moderno	moderno	moderno	modern
+own	value	custom	perso	eigene	propio	su misura	próprio	eigen
+near	value	near	proche	nah	corta	vicina	perto	dichtbij
+far	value	far	loin	weit	larga	lontana	longe	ver
+normal	value	normal	normale	normal	normal	normale	normal	normaal
+brighter	value	brighter	plus clair	heller	más claro	più chiaro	mais claro	helderder
+restart	centre	from the next start	au prochain démarrage	ab dem nächsten start	desde el próximo inicio	dal prossimo avvio	a partir do próximo início	vanaf de volgende start
+level	centre	from the next level	au prochain niveau	ab dem nächsten level	desde el próximo nivel	dal prossimo livello	a partir do próximo nível	vanaf het volgende level
+course	centre	changes the game	modifie le jeu	verändert das spiel	cambia el juego	cambia il gioco	altera o jogo	verandert het spel
+display	centre	display	affichage	anzeige	pantalla	schermo	tela	scherm
+fullscreen	label	fullscreen	plein écran	vollbild	pantalla completa	schermo intero	tela cheia	volledig scherm
+resolution	label	resolution	résolution	auflösung	resolución	risoluzione	resolução	resolutie
+rate	label	frame rate	images par seconde	bildrate	fotogramas	fotogrammi	taxa de quadros	beeldsnelheid
+window	value	window	fenêtre	fenster	ventana	finestra	janela	venster
+monitor	value	monitor	écran	bildschirm	monitor	monitor	monitor	monitor
+unlimited	value	unlimited	illimité	unbegrenzt	sin límite	illimitato	ilimitado	onbeperkt

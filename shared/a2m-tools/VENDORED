@@ -1,0 +1,17 @@
+# copy of a2m-engine/tools, commit 16ce7a3; fixes go there first, then the copy is renewed (tools/release/collect_shared.py)
+# changed in the copy: nothing
+# licence: MIT OR Apache-2.0; files and sha256 (sha256sum -c VENDORED, comment lines ignored):
+727b49e0f14c7a4ab0dc72a76ec5cd9c3237b4dd1209e1e4f47562d447fa307d  decompile/ghidra/AddMissing.java
+bf42abd3a06ce5e0dfb305890bca6c3664874ac4669129309b1fa48428fc8bf5  decompile/ghidra/DecompAll.java
+1c61119e83201dfff25eea60df8cb0a061e3fb979e30e78ef2e83157114f3a5a  decompile/ghidra/FloatCastSites.java
+39c0b542cd2129b9fbf04c03c33389a6518df307ec54d30cee66ecc308496ec6  decompile/ghidra/GlobalTypes.java
+1c74fa749d580e916bff3289326c1811898fc28f512349092c1b4d2f438dcb99  decompile/ghidra/NanDecomp.java
+732f801a7ef7645abe6dd241a3885d3a74b7423141b873fe86c5234d351d63b5  decompile/ghidra/RenderDecomp.java
+fb5479e2359c8daeb660b46b78392c9d2febf5095ece657ce8f552d92eb689f8  decompile/ghidra/gl_protos.txt
+6f34bb659ef2e69f138b0c856568280c49fea7c2036fe405c9f1ad4200f5f054  gen/gen_host.py
+ec589827a4447ad21941aaec19b9334bb3df48b4e1a7753355ca2d7672a80115  gen/gen_native_host.py
+363f5166f123c6315250c831f680bef7a36f8d7d80a71c00fa071588263f901a  gen/gen_tree.py
+43f15d03d1e29216dc17bfce33b0394206169157095ba2823093e4c454e17bbf  genio.py
+59d69143d94ec2111461c07c62f5245aca4efe2787b50624cdb12b7ee02ecc43  translate/c2rs.py
+9c930ed8407e2ecb19958da5079968c5cf58816369bad95fac76f14543933e58  translate/c2rs_calls/crt.py
+9a9c76051f61cf645886b3888d00cf888cdb2b8fcf82824bc9a8a22c9062a1a2  translate/refpatch.py

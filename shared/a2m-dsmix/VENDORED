@@ -1,0 +1,6 @@
+# copy of a2m-engine/crates/a2m-dsmix, commit 16ce7a3; fixes go there first, then the copy is renewed (tools/release/collect_shared.py)
+# changed in the copy: Cargo.toml only (paths of the neighbouring crates, entries of tests and examples that are not copied)
+# licence: MIT OR Apache-2.0; files and sha256 (sha256sum -c VENDORED, comment lines ignored):
+5ed69f5d2e5ca7809dc3c847ae40719cc1dd45c8a2f936654c590d43fc532869  Cargo.toml
+9ab4e52785481616a32e6e0638cd2ee35f331a50c0a15ac9d3170314f29b393d  src/lib.rs
+79907447b4534baac2b19bbd1449ac538aba1a12b9c41704885739763e2b39e5  src/tests.rs

@@ -1,0 +1,7 @@
+refpatch 1
+src bf1a1af36e8a73e785c3c66e71f9fe38987a75b49742c0ad5eb044a631cec86f
+out efdfbe540633b1ce45343d0612e157db5fe8db789a2a94696cca9f0fc3a473d8
+lines 8
+=2-4
+: "  CALL_PTR2" @5.14.17 "u" @5.17.24 @5.15.47 @6.37.40 @6.15.71
+=7-10

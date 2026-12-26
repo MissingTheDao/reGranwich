@@ -1,0 +1,56 @@
+# addr	class	module	deterministic	method	params	ret	contract	evidence	status
+# reGranwich host boundary: A = host implements the whole function; B = generated, its imports go
+# through host_imports.tsv; K = platform callback folded into a pump's contract; V = COM vtable call (host_vtable.tsv, later).
+# EU addresses. params/ret are c2rs C types (addresses and handles as uint). Rows marked provisional: body only partly
+# read, revisit when the function enters the fndiff ledger. In doubt: B.
+0040fc30	A	sim	y	pad_answer	-	uint	PadInfoMode / PadSetActAlign stub: returns 0 (no DualShock) as the original; the live host answers 7 only inside 0x461100 for the live pad's port with rumble on (rumble.rs)	return-0 stub; called with 0, 2 and 3 arguments (0x459fc0, 0x460c90, 0x460e10, 0x461100)	read
+0040fba0	A	sim	y	key_name_text	uint,uint	-	writes the key's name (max 15 bytes incl. 0) to buf for scan code arg0	GetKeyNameTextA wrapper, 3 lines	read
+0040fdc0	A	init	y	file_close_both	uint	-	closes the Win32 handle at 0x4d0a84 if set, then _close(arg0); no other game-memory writes	CloseHandle + 0x46ef40 (_close)	read
+004146d0	A	init	n	reg_read	-	uint	reads the game's registry value; returns it (byte) as the original	RegOpenKeyExA/QueryValueExA, LoadStringA key	read
+00414770	A	init	n	reg_write	uint	-	writes arg0 to the game's registry value	RegOpenKeyExA/SetValueExA	read
+00416710	B	init	n	-	-	-	registers the game's TTF fonts with the system (no game-memory writes)	AddFontResourceA + GetSystemDirectoryA path	M2a: generated (its AddFontResourceA/RemoveFontResourceA calls are logged rows; was A)
+00418600	B	init	n	-	-	-	releases fonts, DCs and objects created for text drawing	DeleteDC/DeleteObject/RemoveFontResourceA	M2a: generated (its AddFontResourceA/RemoveFontResourceA calls are logged rows; was A)
+00419f40	B	init	n	-	-	-	draws a menu text with GDI at (arg0, arg1) from the globals the original reads	DrawTextA/SelectObject/SetText*	M2a: generated (was A/trap)
+0041b060	B	init	n	-	-	-	plays the menu sound and sets the aux (CD) volume	PlaySoundA, auxGetNumDevs/auxSetVolume	M2a: generated (was A/trap)
+00422b30	B	init	n	-	-	-	chooses and sets the window's pixel format; writes 0x4d1e68 as the original	GetDC/ReleaseDC + pixel format descriptor	M2a: generated from a LOCAL hand input (asm: descriptor fields); its wgl call through 0x489704 runs the lazy GL loader as the original (was A)
+00422c10	B	init	n	-	-	-	creates/makes current the GL context; its pixel-format answer for the fixed request (flags 0x25, RGBA, 16 colour bits) is a contract constant equal to what the capture run records (0x42f880 |0x200 bit)	GetDC/ReleaseDC	M2a: generated from a LOCAL hand input (asm: descriptor fields); its wgl call through 0x489704 runs the lazy GL loader as the original (was A)
+0042ef20	A	init	y	load_string	uint,uint,uint	uint	copies string resource arg0 to buf arg1 (max arg2), returns its length	LoadStringA wrapper	provisional
+0042f880	B	init	y	-	-	-	looks up a 16-bpp mode (w, h, bpp) in the fixed canonical list tools/game/display_modes.txt, never the host monitor: returns 0 if absent, else (index+1), replaced by 0x100 when w < 1024, |0x200 when w > 512 and the pixel-format test (0x422c10 contract) passes; no real mode change (windowed). Same list in capture runs via a2m dinput-replay A2M_DISPLAY_MODES	EnumDisplaySettingsA/ChangeDisplaySettingsA	M2a: generated (was A/trap)
+00401960	B	sim	n	-	-	-	game timing/state reset; GetTickCount via host	GetTickCount + 11 game-state stores	read
+0040f590	B	init	n	-	-	-	keyboard state processing	GetKeyboardState	provisional
+0040fde0	B	init	n	-	-	-	data path building	GetSystemDirectoryA	provisional
+00413150	B	init	n	-	-	-	GL driver configuration (491 lines, registry writes)	FreeLibrary, Reg*	provisional
+00414330	B	sim	n	-	-	-	pacer reset (QPC)	QueryPerformanceCounter + stores	read
+00415520	B	init	n	-	-	-	pacer frequency and step length (QPF, 1/30 s)	QueryPerformanceFrequency + maths	read
+004156c0	B	sim	n	-	-	-	the pacer (LiT pair 0x406ee0)	QueryPerformanceCounter + 64-bit step logic	read
+00415fd0	B	init	n	-	-	-	language choice from the system language	GetSystemDefaultLangID	provisional
+00416e30	B	init	n	-	-	-	front-end bitmaps and text layout (1382 lines)	LoadImageA, GetObjectA, GetTextExtentPoint32A	provisional
+0041b120	B	init	n	-	-	-	menu hit test + window update	UpdateWindow	read
+00425290	B	init	n	-	-	-	GL renderer init, installs the draw table 0x41ee30	GetDC/ReleaseDC/GetCurrentDirectoryA/GetLastError	provisional
+00428d70	B	sim	y	-	-	-	save-slot bookkeeping	DeleteFileA	read
+00428fb0	B	init	y	-	-	-	save deletion	DeleteFileA	provisional
+0042a030	B	sim	n	-	-	-	speech/music stream state machine (QPC)	QueryPerformanceCounter	read
+00414370	A	init	y	single_instance	-	uint	single-instance check (mutex, FindWindowA, toolhelp process scan); returns what the capture saw: no other instance (provisional until read from the decompile path); toolhelp pointers 0x639690/0x6396a0/0x6396d8 stay masked	CreateMutexA FindWindowA BringWindowToTop toolhelp	provisional
+0042fc70	A	init	y	dll_load	-	-	loads the helper DLL and its entry points into the game's globals (token values; provisional which DLL)	LoadLibraryA GetProcAddress	provisional
+0042fcb0	A	init	y	dll_free	-	-	frees the helper DLL loaded by 0x42fc70	FreeLibrary GetProcAddress	provisional
+0041c0f0	B	init	y	-	-	-	TRAP until M2a: the GDI front-end menu; WinMain calls it only when 0x48aff4 != 0 (never under /skip_intro)	GDI, PeekMessage loop	M2a: generated (was A/trap)
+00409c10	A	init	y	avi_close	-	uint	TRAP until its milestone (AVI / M2a): reached only when the intro is not skipped (0x48aff4 != 0) or from the menu 0x41c0f0; never under /skip_intro (boot_closure.tsv)	GDI / AVIFIL32	trap
+00409df0	A	init	y	avi_open	uint,uint,uint,uint,uint	uint	TRAP until its milestone (AVI / M2a): reached only when the intro is not skipped (0x48aff4 != 0) or from the menu 0x41c0f0; never under /skip_intro (boot_closure.tsv)	GDI / AVIFIL32	trap
+0040a020	A	init	y	avi_frame	uint,uint	uint	TRAP until its milestone (AVI / M2a): reached only when the intro is not skipped (0x48aff4 != 0) or from the menu 0x41c0f0; never under /skip_intro (boot_closure.tsv)	GDI / AVIFIL32	trap
+0040a220	A	init	y	avi_start	uint,uint	uint	TRAP until its milestone (AVI / M2a): reached only when the intro is not skipped (0x48aff4 != 0) or from the menu 0x41c0f0; never under /skip_intro (boot_closure.tsv)	GDI / AVIFIL32	trap
+0040a320	A	init	y	avi_position	uint	uint	TRAP until its milestone (AVI / M2a): reached only when the intro is not skipped (0x48aff4 != 0) or from the menu 0x41c0f0; never under /skip_intro (boot_closure.tsv)	GDI / AVIFIL32	trap
+0040a3f0	A	init	y	avi_stop	uint	-	TRAP until its milestone (AVI / M2a): reached only when the intro is not skipped (0x48aff4 != 0) or from the menu 0x41c0f0; never under /skip_intro (boot_closure.tsv)	GDI / AVIFIL32	trap
+0040a4c0	A	init	y	avi_draw	uint,uint	uint	TRAP until its milestone (AVI / M2a): reached only when the intro is not skipped (0x48aff4 != 0) or from the menu 0x41c0f0; never under /skip_intro (boot_closure.tsv)	GDI / AVIFIL32	trap
+0042c390	B	init	y	-	-	-	TRAP until its milestone (AVI / M2a): reached only when the intro is not skipped (0x48aff4 != 0) or from the menu 0x41c0f0; never under /skip_intro (boot_closure.tsv)	GDI / AVIFIL32	M2a: generated (splash before the menu; was A/trap)
+004164a0	B	init	y	-	-	-	TRAP until its milestone (AVI / M2a): reached only when the intro is not skipped (0x48aff4 != 0) or from the menu 0x41c0f0; never under /skip_intro (boot_closure.tsv)	GDI / AVIFIL32	M2a: generated (splash before the menu; was A/trap)
+00416850	B	init	y	-	-	-	TRAP until its milestone (AVI / M2a): reached only when the intro is not skipped (0x48aff4 != 0) or from the menu 0x41c0f0; never under /skip_intro (boot_closure.tsv)	GDI / AVIFIL32	M2a: generated (was A/trap)
+004182b0	B	init	y	-	-	-	TRAP until its milestone (AVI / M2a): reached only when the intro is not skipped (0x48aff4 != 0) or from the menu 0x41c0f0; never under /skip_intro (boot_closure.tsv)	GDI / AVIFIL32	M2a: generated (was A/trap)
+
+0040a300	A	init	y	wave_done	-	uint	TRAP: MM_WOM message handler (waveOut, sound host): trap until the sound host; called only from the window procedure 0x42e480 (generated since 2026-12-05)	GDI	trap
+00419430	B	init	y	-	-	-	TRAP: menu repaint on activation (state 2 only): trap until M2a; called only from the window procedure 0x42e480 (generated since 2026-12-05)	GDI	M2a: generated (was A/trap)
+0041ba20	B	init	y	-	-	-	TRAP: menu key handling (state 2 only): trap until M2a; called only from the window procedure 0x42e480 (generated since 2026-12-05)	GDI	M2a: generated (was A/trap)
+0041bc40	B	init	y	-	-	-	TRAP: menu click text (state 2 only): trap until M2a; called only from the window procedure 0x42e480 (generated since 2026-12-05)	GDI	M2a: generated (was A/trap)
+0041bf90	B	init	y	-	-	-	TRAP: menu click (state 2 only): trap until M2a; called only from the window procedure 0x42e480 (generated since 2026-12-05)	GDI	M2a: generated (was A/trap)
+0041c5f0	B	init	y	-	-	-	TRAP: menu WM_PAINT (state 2): trap until M2a; called only from the window procedure 0x42e480 (generated since 2026-12-05)	GDI	M2a: generated (was A/trap)
+00427220	A	init	y	swr_paint	-	uint	TRAP: software-renderer WM_PAINT (render mode 0x4d03a8 == 1; M1 runs GL, mode 2): trap; called only from the window procedure 0x42e480 (generated since 2026-12-05)	GDI	trap
+0042c490	B	init	y	-	-	-	TRAP: splash WM_PAINT (state 4, intro only): trap until the intro milestone; called only from the window procedure 0x42e480 (generated since 2026-12-05)	GDI	M2a: generated (splash before the menu; was A/trap)

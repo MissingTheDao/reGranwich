@@ -1,0 +1,8 @@
+[package]
+name = "formats"
+version = "0.1.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+description = "a2m-engine: the file formats of the engine family's games"
+
+[dependencies]

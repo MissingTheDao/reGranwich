@@ -1,0 +1,8 @@
+[package]
+name = "a2m-clocklaw"
+version = "0.1.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+description = "a2m-engine: the deterministic clock law of capture and gate runs (advance-on-read virtual clock). Used by an original's trace proxy and by the native port's host, so both report the same time for the same code path. Game-agnostic, no addresses, no dependencies."
+
+[dependencies]

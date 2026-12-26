@@ -1,0 +1,17 @@
+# Register-named float values the original rounds to f32 by spilling them to a 4-byte stack slot (x87 store + reload),
+# which c2rs would otherwise keep as f64 (asm decides; every row records the evidence).
+# Read by run_c2rs.sh as --f32vars per function (merged with a hand input's own .opts). LOCAL addresses only, no code.
+# addr	variable	slot	store insn	reload insns	status
+0040d050	scale_c	esp+0x30	40d141 fstp	40d15e 40d1c3 40d1e4 40d205 40d226 fmul	proven by asm 2026-12-06: fstp (no register copy left), all 5 reads fmul m32 (oracle cannot run it: COM call first)
+00405ef0	fVar1	esp+0x14	405f56 fst	406046 fld	proven by asm 2026-12-06: the fst is followed at once by fstp m32 0x639ab0 (the unrounded copy is popped); every later read is m32 (0x639ab0 x3, the slot at 0x406046)
+# 00408990	fVar4	REJECTED by the gate 2026-12-06: rounding every assignment gave 1-ULP heap differences against m1ref16 (112 words of a vertex block); with fVar4 unrounded the gate is byte-identical, so the original keeps it in a register at those uses
+# 00408d00	fVar6,fVar7	NO EFFECT: float10 variables (c2rs --f32vars applies to 4-byte floats only); any rounding here would need casts at the spill points; oracle decides
+# 004090f0	fVar7,fVar8,fVar9	NO EFFECT: float10 variables (c2rs --f32vars applies to 4-byte floats only); any rounding here would need casts at the spill points; oracle decides
+# not needed: int-to-float of 16-bit / small ints is exact in f32 (0x408990 esp+0x0/+0x4/+0x10, 0x405ef0 esp+0x1c, the
+# same pattern in 0x408d00 / 0x4090f0); 0x41c660 and 0x4204f0 were false positives of the first scan (integer temp;
+# memory float field). Covered by stack-named locals: 0x409950, 0x4234d0, 0x423790, 0x423990, 0x423ba0, 0x42d140.
+# Stubs with spills (unverifiable until translated): 0x40a540, 0x40a710, 0x40a8e0, 0x40aac0, 0x42df70.
+0042d140	param_2	esp+0x2c (arg slot)	42d2a9 42d300 42d3a6 fstp	42d2e1 42d2ea 42d387 42d390 fld	proven by asm 2026-12-06: an accumulator in its own argument slot, every write an m32 store, every read fld m32 (inverse check)
+0042d140	param_4	esp+0x34 (arg slot)	42d2f8 42d39e mov 0, 42d323 42d3d2 fstp	42d306 42d30f 42d3ac 42d3b5 fld	proven by asm 2026-12-06: as param_2 (inverse check)
+00423990	fVar1	esp+0x14 (abs in memory)	423a3e 423ace 423b5e fstp, and 0x7fffffff in the slot	fld m32 / push of the slot bits	proven by asm 2026-12-06: ABS done with an integer AND in the 4-byte slot, every use reads the slot
+004234d0	fVar1	esp+0x34 (abs in memory)	423620 4236b1 fstp, and 0x7fffffff in the slot	fld m32	proven by asm 2026-12-06: as 0x423990

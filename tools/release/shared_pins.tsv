@@ -1,0 +1,28 @@
+# the shared code this port builds with: source (beside this checkout), commit, licence. A generator tool has its place in the tree as a fourth column. Renew a row when the port takes a newer state (collect_shared.py --pins)
+a2m-engine/crates/a2m-formats	16ce7a3	MIT OR Apache-2.0
+a2m-engine/crates/a2m-gen-runtime	16ce7a3	MIT OR Apache-2.0; ldexp: MIT (musl), LICENSES/musl-MIT.txt
+a2m-engine/crates/a2m-gdi	16ce7a3	MIT OR Apache-2.0
+a2m-engine/crates/a2m-dsrules	16ce7a3	MIT OR Apache-2.0
+a2m-engine/crates/a2m-dsmix	16ce7a3	MIT OR Apache-2.0
+a2m-engine/crates/a2m-clocklaw	16ce7a3	MIT OR Apache-2.0
+a2m-engine/win/dinput-replay/src/pad.rs	16ce7a3	MIT OR Apache-2.0
+retro-audio	cdcc599	MIT OR Apache-2.0
+retro-gl11-regranwich	42b7a02	MIT OR Apache-2.0
+retro-wgpu-regranwich	1229788	MIT OR Apache-2.0
+retro-sdl-regranwich	21a0cef	MIT OR Apache-2.0
+retro-hfr	38a1bbd	MIT OR Apache-2.0
+retro-cores	d72e23b	MIT OR Apache-2.0
+a2m-engine/tools/genio.py	16ce7a3	MIT OR Apache-2.0	shared/a2m-tools/genio.py
+a2m-engine/tools/translate/c2rs.py	16ce7a3	MIT OR Apache-2.0	shared/a2m-tools/translate/c2rs.py
+a2m-engine/tools/translate/refpatch.py	16ce7a3	MIT OR Apache-2.0	shared/a2m-tools/translate/refpatch.py
+a2m-engine/tools/translate/c2rs_calls/crt.py	16ce7a3	MIT OR Apache-2.0	shared/a2m-tools/translate/c2rs_calls/crt.py
+a2m-engine/tools/gen/gen_host.py	16ce7a3	MIT OR Apache-2.0	shared/a2m-tools/gen/gen_host.py
+a2m-engine/tools/gen/gen_tree.py	16ce7a3	MIT OR Apache-2.0	shared/a2m-tools/gen/gen_tree.py
+a2m-engine/tools/gen/gen_native_host.py	16ce7a3	MIT OR Apache-2.0	shared/a2m-tools/gen/gen_native_host.py
+a2m-engine/tools/decompile/ghidra/AddMissing.java	16ce7a3	MIT OR Apache-2.0	shared/a2m-tools/decompile/ghidra/AddMissing.java
+a2m-engine/tools/decompile/ghidra/DecompAll.java	16ce7a3	MIT OR Apache-2.0	shared/a2m-tools/decompile/ghidra/DecompAll.java
+a2m-engine/tools/decompile/ghidra/GlobalTypes.java	16ce7a3	MIT OR Apache-2.0	shared/a2m-tools/decompile/ghidra/GlobalTypes.java
+a2m-engine/tools/decompile/ghidra/NanDecomp.java	16ce7a3	MIT OR Apache-2.0	shared/a2m-tools/decompile/ghidra/NanDecomp.java
+a2m-engine/tools/decompile/ghidra/RenderDecomp.java	16ce7a3	MIT OR Apache-2.0	shared/a2m-tools/decompile/ghidra/RenderDecomp.java
+a2m-engine/tools/decompile/ghidra/gl_protos.txt	16ce7a3	MIT OR Apache-2.0	shared/a2m-tools/decompile/ghidra/gl_protos.txt
+a2m-engine/tools/decompile/ghidra/FloatCastSites.java	16ce7a3	MIT OR Apache-2.0	shared/a2m-tools/decompile/ghidra/FloatCastSites.java

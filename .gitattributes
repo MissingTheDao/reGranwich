@@ -1,0 +1,2 @@
+# files stay byte for byte as they are: the build compares them with tree.sha256
+* -text

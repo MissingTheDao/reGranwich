@@ -1,0 +1,9 @@
+[package]
+name = "a2m-gdi"
+version = "0.1.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+description = "a2m-engine: a small software GDI for GDI-drawn screens of ported originals: 32-bit surfaces, BMP decode, objects and device contexts under caller-supplied handle tokens, BitBlt/FillRect, and TrueType text with the GDI cell-metrics law (fontdue). Game-agnostic, no addresses."
+
+[dependencies]
+fontdue = "=0.9.5"

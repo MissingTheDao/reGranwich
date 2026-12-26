@@ -93,6 +93,12 @@ tools/game/          this game's tables for the translator, the editions, the re
 tools/release/       building the game, the public tree and the packages
 ```
 
+## How it was made
+
+reGranwich was written mostly by AI (Anthropic's Claude and a local language model) under the direction of its maintainer,
+who sets the goals, tests the builds and decides what ships. The game is checked against the original playing the same
+recorded input.
+
 ## Credits and licences
 
 - **reGranwich:** MIT OR Apache-2.0 (`LICENSE-MIT`, `LICENSE-APACHE`, `NOTICE`).

@@ -6,7 +6,7 @@ use crate::fasthash::{HashMap, HashSet};
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct VKey {
-    /// 0 world, 1 characters and objects, 2 sprites, 3 shadows (never blend), 4 flat 2D at depth 0 (cinema bars: no depth guard)
+    /// 0 world, 1 characters and objects, 2 sprites, 3 shadows and marks on the ground, 4 flat 2D at depth 0 (cinema bars: no depth guard)
     pub class: u8,
     pub pass: u32,
     pub id: u64,
@@ -193,12 +193,12 @@ impl RigidFit {
 /// Room vertices: where a room's vertices were in tick A, from the rooms' own view matrices.
 /// Rooms don't deform (checked over whole levels), so view A = M(A) x M(B)^-1 x view B, without any matching.
 #[derive(Clone, Debug, Default)]
-pub struct Place { limbs: HashMap<(u32, u32), [f64; 12]>, first: HashMap<u64, (VKey, [f32; 3])>, by_pass: HashMap<u32, [f64; 12]>, other: Option<[f64; 12]>, fa: f64, fb: f64 }
+pub struct Place { limbs: HashMap<(u32, u32), [f64; 12]>, first: HashMap<u64, (VKey, [f32; 3])>, by_pass: HashMap<u32, [f64; 12]>, other: Option<[f64; 12]>, fa: f64, fb: f64, /* corners behind the last view: their place in it, by index (nearcut::split) */ pub hidden: std::collections::HashMap<u32, [f32; 3]> }
 
 /// `placed` world vertices, `fresh` of them without a tick-A position before; `checked` against the matched tick-A
 /// position: `bad` = more than 1 px away, `worst` px.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub struct PlaceStats { pub placed: u32, pub fresh: u32, pub checked: u32, pub bad: u32, pub worst: f64, pub limb: u32, pub limb_checked: u32, pub limb_bad: u32, pub limb_worst: f64 }
+pub struct PlaceStats { pub placed: u32, pub fresh: u32, pub checked: u32, pub bad: u32, pub worst: f64, pub limb: u32, pub limb_checked: u32, pub limb_bad: u32, pub limb_worst: f64, pub hidden: u32 }
 
 /// a room's view matrix as 0x4095e0 / 0x408d00 use it: rows m[0..3], m[3..6], m[6..9], translation m[9..12]
 pub(crate) fn delta(a: &[f32; 12], b: &[f32; 12]) -> Option<[f64; 12]> {
@@ -230,6 +230,8 @@ impl Place {
     pub fn limbs(mut self, a: &HashMap<(u32, u32), [f32; 12]>, b: &HashMap<(u32, u32), [f32; 12]>, first: &HashMap<u64, (VKey, [f32; 3])>) -> Place {
         self.limbs = b.iter().filter_map(|(k, mb)| Some((*k, delta(a.get(k)?, mb)?))).collect(); self.first = first.clone(); self
     }
+    /// a point of tick B's view space in tick A's, by its room
+    pub fn old(&self, pass: u32, p: [f64; 3]) -> Option<[f64; 3]> { let d = self.by_pass.get(&pass)?; Some(std::array::from_fn(|i| d[3 * i] * p[0] + d[3 * i + 1] * p[1] + d[3 * i + 2] * p[2] + d[9 + i])) }
     /// the tick-A position of an object's point; a joint point takes the mean of its two parts, as the game places it (0x408d00)
     pub fn limb(&self, k: &VKey, joints: &HashSet<u64>, v: [f32; 3]) -> Option<[f32; 3]> {
         let d = self.limbs.get(&(k.obj, k.node))?;
@@ -257,6 +259,8 @@ impl Place {
 }
 
 pub struct Pair {
+    /// room walls the camera passes in this step (nearcut::passed)
+    pub passed: Vec<(u32, u32)>,
     src: Vec<Option<[f32; 3]>>,
     /// a rigidly snapped vertex: its group's mean A - B offset (drawn at B + (1 - alpha) x offset)
     rigid: Vec<Option<[f32; 3]>>,
@@ -324,7 +328,7 @@ impl Pair {
                     stats.obj_dup += 1;
                 } else if b_first.get(&k).is_some_and(|e| e.1) {
                     stats.dup_in_b += 1;
-                } else if k.class == 1 && jumped.contains(&k.obj) {
+                } else if (k.class == 1 || k.class == 3) && jumped.contains(&k.obj) {
                     stats.jumped += 1;
                 } else {
                     // Look up in A by (class, pass, id)
@@ -385,9 +389,11 @@ impl Pair {
                     if let Some(p) = pl.limb(&k, joints, b[i]) { let e = ((p[0] - q[0]) as f64).hypot((p[1] - q[1]) as f64); ps.limb_checked += 1; ps.limb_bad += (e > 1.0) as u32; ps.limb_worst = ps.limb_worst.max(e); }
                 }
                 let Some(k) = k.filter(|k| k.class == 0) else { continue };
+                if let Some(p) = pl.hidden.get(&(i as u32)) { src[i] = Some(*p); world_est[i] = false; ps.hidden += 1; continue; }
                 let Some(p) = pl.at(k.pass, b[i]) else { continue };
                 if let Some(q) = src[i] { let e = ((p[0] - q[0]) as f64).hypot((p[1] - q[1]) as f64); ps.checked += 1; ps.bad += (e > 1.0) as u32; ps.worst = ps.worst.max(e); }
-                if (p[0] - b[i][0]).hypot(p[1] - b[i][1]) > lim.max_disp { continue; }
+                // no limit for how far it moved: the place is exact. With one, a corner near the camera was estimated by its neighbours' small move instead, and its
+                // triangle lay across the picture while the camera turned fast (2026-12-29)
                 if src[i].is_none() { ps.fresh += 1; stats.blended += 1; }
                 src[i] = Some(p); world_est[i] = false; ps.placed += 1;
             }
@@ -535,7 +541,7 @@ impl Pair {
         let mut est = vec![false; b.len()];
         for i in est_v { est[i] = true; }
         let mut limb = vec![false; b.len()]; for i in by_limb { limb[i] = true; }
-        Pair { src, rigid, snapped, b, stats, est, limb, place: ps, turn: None }
+        Pair { src, rigid, snapped, b, stats, est, limb, place: ps, turn: None, passed: Vec::new() }
     }
 
     /// where vertex `i` blends from (tick A, as stored) and whether it had no point of its own there; None: it does not blend
@@ -556,6 +562,7 @@ impl Pair {
             }
         }).collect();
         if let Some(n) = &self.turn { n.bend(alpha, &mut v); }
+        crate::nearcut::hide_backs(&mut v, &self.b, &self.passed);
         v
     }
 
@@ -701,6 +708,9 @@ mod tests {
         assert_eq!((pair.place.placed, pair.place.fresh, pair.place.checked, pair.place.bad), (2, 1, 1, 0));
         let q = pair.positions(0.0)[1]; let qa = put(&ma, v2, 400.0); assert!((q[0] - qa[0]).abs() < 0.02);
         assert_eq!(pair.positions(1.0), bp.to_vec());
+        // a corner that comes from far outside keeps its place: no limit for it
+        { let v3 = [30.0, 10.0, 100.0]; let (bp, bk) = ([bp[0], bp[1], put(&mb, v3, 420.0)], [key(1), key(2), key(4)]);
+        let q = Pair::new_placed(&idx, &bp, &bk, &HashSet::default(), &Limits { max_disp: 1.0, front: true, ..Limits::off() }, Some(&p), &HashSet::default()).positions(0.0); let qa = put(&ma, v3, 400.0); assert!((q[2][0] - qa[0]).abs() < 0.02); }
         // body parts: a point the part newly shows is where the part's matrix had it; a joint point half way between its two parts
         let l = |x, y| HashMap::from_iter([((5u32, 1u32), x), ((5, 2), y)]);
         let p = p.limbs(&l(ma, mb), &l(mb, mb), &HashMap::from_iter([(4u64, (VKey { class: 1, pass: 7, id: 40, obj: 5, node: 2 }, put(&mb, v2, 420.0)))]));
@@ -1108,6 +1118,13 @@ mod tests {
         assert_eq!(p.positions(1.0), b_pos.to_vec());
     }
 
+    #[test]
+    fn a_shadow_moves_with_its_figure() {
+        let k = |class, id| Some(VKey { class, pass: 0, id, obj: 7, node: 0 }); let (a, b) = ([[0.0, 0.0, -500.0], [0.0, 9.0, -500.0]], [[10.0, 0.0, -500.0], [10.0, 9.0, -500.0]]); let keys = [k(3, 1), k(1, 2)];
+        let pair = |jumped: &HashSet<u32>| Pair::new(&Index::build(&a, &keys), &b, &keys, jumped, &Limits { front: true, ..Limits::off() }).positions(0.5);
+        let v = pair(&HashSet::default()); assert_eq!((v[0][0], v[1][0]), (5.0, 5.0));
+        let v = pair(&HashSet::from_iter([7u32])); assert_eq!((v[0][0], v[1][0]), (10.0, 10.0));   // the figure jumped: both at once
+    }
     #[test]
     fn test_tears() {
         let k = |id| Some(VKey { class: 0, pass: 0, id, obj: 0, node: 0 });

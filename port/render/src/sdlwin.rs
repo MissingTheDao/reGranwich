@@ -138,7 +138,7 @@ impl SdlWindow {
 
 impl LiveWindow for SdlWindow {
     fn pump(&mut self) -> Vec<Ev> {
-        let mut out = Vec::new();
+        let mut out = Vec::new(); crate::stall::LOOKED.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         self.diag_step(); unsafe { self.settle.step(self.win); }
         let mut ev = SDL_Event::default();
         while unsafe { SDL_PollEvent(&mut ev) } {

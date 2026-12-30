@@ -5,6 +5,7 @@
 //!                /build-cache/original  the original program: only the build reads it, and it goes with the build files
 //!                /play/write/bin      saves, controls and the game's settings (settings.cfg: read and written by the game's own menu alone)
 //!                /launcher.cfg        the launcher's own notes
+//!                /usa/{files,game,play}  the same for the American edition; the European one stays where it always was. One set of build tools serves both
 use std::collections::BTreeMap;
 use std::fs::{self, File};
 use std::io::{self, Write};
@@ -12,6 +13,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::{Arc, Mutex};
 use std::env;
+use regranwich_import::edition::Edition;
 
 /// portable mode: a file `portable.txt` next to the launcher (the AppImage's folder on Linux) keeps everything in `regranwich-data` beside it, and no app menu
 /// entry is written. REGRANWICH_HOME still wins. A player with an install in the user folder keeps that one.
@@ -36,8 +38,15 @@ pub fn user_root() -> PathBuf {
     else { abs("XDG_DATA_HOME").map(|p| p.join("regranwich")).or_else(|| abs("HOME").map(|h| h.join(".local/share/regranwich"))) }.unwrap_or_default()
 }
 
+/// the length of a path as Windows counts it (UTF-16 units)
+pub fn path_len(p: &Path) -> usize { p.to_string_lossy().encode_utf16().count() }
+/// Windows' limit is 259 characters. The game's own files take up to 50 below the data folder (the build's, which take more, go elsewhere: build::build_root_for)
+pub const MAX_DATA_ROOT: usize = 180;
+
 /// the data folder must be a full path: anything else would create and delete folders relative to the current one
 pub fn root_problem(root: &Path) -> Option<String> {
+    let n = path_len(root);
+    if cfg!(windows) && n > MAX_DATA_ROOT { return Some(format!("The folder reGranwich is in has a path that is too long for Windows ({n} characters, at most {MAX_DATA_ROOT} work): {}\n\nMove reGranwich to a shorter place, for example {}, and start it again.", root.display(), crate::build::PLAIN_EXAMPLE)); }
     (!root.is_absolute()).then(|| format!("The data folder is not a full path ({:?}). Set REGRANWICH_HOME to a full path, or start reGranwich from a normal user session.", root.display().to_string()))
 }
 
@@ -54,12 +63,22 @@ pub fn lock_instance(root: &Path) -> Result<File, String> {
 }
 
 #[derive(Debug, Clone)]
-pub struct Paths { pub root: PathBuf, pub files: PathBuf, pub play: PathBuf, pub cfg: PathBuf }
+pub struct Paths { pub root: PathBuf, pub edition: Edition, /** the edition's own folder */ pub own: PathBuf, pub files: PathBuf, pub play: PathBuf, pub cfg: PathBuf }
 impl Paths {
-    pub fn new() -> Paths { Paths::at(env::var_os("REGRANWICH_HOME").map(PathBuf::from).or_else(portable_root).unwrap_or_else(user_root)) }
-    pub fn at(root: PathBuf) -> Paths { Paths { files: root.join("files"), play: root.join("play"), cfg: root.join("launcher.cfg"), root } }
+    /// the edition the player chose last (launcher.cfg), the European one at first
+    pub fn new() -> Paths { let p = Paths::at(env::var_os("REGRANWICH_HOME").map(PathBuf::from).or_else(portable_root).unwrap_or_else(user_root)); let e = p.chosen(); p.with(e) }
+    pub fn at(root: PathBuf) -> Paths { Paths::of(root, Edition::Europe) }
+    fn of(root: PathBuf, edition: Edition) -> Paths {
+        let own = match edition { Edition::Europe => root.clone(), Edition::Usa => root.join("usa") };
+        Paths { files: own.join("files"), play: own.join("play"), cfg: root.join("launcher.cfg"), own, edition, root }
+    }
+    pub fn with(&self, edition: Edition) -> Paths { Paths::of(self.root.clone(), edition) }
+    pub fn other(&self) -> Paths { self.with(match self.edition { Edition::Europe => Edition::Usa, Edition::Usa => Edition::Europe }) }
+    pub fn chosen(&self) -> Edition { if Cfg::load(&self.cfg).get("edition") == Some("usa") { Edition::Usa } else { Edition::Europe } }
+    pub fn choose(&self) -> io::Result<()> { let mut c = Cfg::load(&self.cfg); c.set("edition", match self.edition { Edition::Europe => "europe", Edition::Usa => "usa" }); c.save(&self.cfg) }
+    pub fn list(&self) -> &'static str { self.edition.list() }
     /// the original program, for the build alone
-    pub fn original(&self) -> PathBuf { crate::build::cache_dir(self).join("original").join("bblit2.exe") }
+    pub fn original(&self) -> PathBuf { crate::build::cache_dir(self).join(match self.edition { Edition::Europe => "original", Edition::Usa => "original-usa" }).join("bblit2.exe") }
     /// where launchers before 2026-12-26 put the original's two programs: (the program, or the library nothing uses; path)
     fn old_places(&self) -> [(bool, PathBuf); 4] {
         let (g, d) = (self.files.join("game").join("bin"), self.files.join("disc").join("DATAS").join("BIN"));
@@ -114,10 +133,10 @@ fn is_program(p: &Path, list: &str) -> bool { is_file_of(p, list, |r| r == regra
 /// is this the disc's file (one that `which` names), by its content?
 fn is_file_of(p: &Path, list: &str, which: impl Fn(&str) -> bool) -> bool { regranwich_import::rows(list).iter().any(|r| which(&r.path) && fs::metadata(p).is_ok_and(|m| m.len() == r.size) && regranwich_import::sha256::file_hex(p).is_ok_and(|h| h == r.sha)) }
 /// the original program, if it is here and right: with the build files, or where an older launcher put it
-pub fn program(paths: &Paths) -> Option<PathBuf> { program_for(paths, regranwich_import::LIST) }
+pub fn program(paths: &Paths) -> Option<PathBuf> { program_for(paths, paths.list()) }
 fn program_for(paths: &Paths, list: &str) -> Option<PathBuf> { std::iter::once(paths.original()).chain(paths.old_places().into_iter().filter(|o| o.0).map(|o| o.1)).find(|p| is_program(p, list)) }
 /// the same with the build files: an older launcher's is copied there first and checked; its own place is emptied only by `tidy`
-pub fn program_for_build(paths: &Paths) -> Result<PathBuf, String> { bring(paths, regranwich_import::LIST) }
+pub fn program_for_build(paths: &Paths) -> Result<PathBuf, String> { bring(paths, paths.list()) }
 fn bring(paths: &Paths, list: &str) -> Result<PathBuf, String> {
     let from = program_for(paths, list).ok_or("The original program is needed to build the game: choose your disc.")?; let to = paths.original();
     if from != to {
@@ -131,7 +150,7 @@ fn bring(paths: &Paths, list: &str) -> Result<PathBuf, String> {
 
 /// After a look at the disk: a missing or damaged data file is made again when the original program is here, and once the new game is complete the original's
 /// programs leave the places an older launcher gave them. Interrupted anywhere, the next start goes on.
-pub fn tidy(paths: &Paths) { if let Err(e) = tidy_for(paths, regranwich_import::LIST) { eprintln!("[launcher] {e}"); } }
+pub fn tidy(paths: &Paths) { if let Err(e) = tidy_for(paths, paths.list()) { eprintln!("[launcher] {e}"); } }
 fn tidy_for(paths: &Paths, list: &str) -> Result<(), String> {
     if !crate::build::program_ok(paths) { return Ok(()); }
     let game = crate::build::game_dir(paths);
@@ -155,11 +174,11 @@ fn tidy_for(paths: &Paths, list: &str) -> Result<(), String> {
 /// the game that is installed can be played although an update waits: it has its data file, or it is from before there was one and the original program is where it reads it
 pub fn old_playable(paths: &Paths) -> bool {
     let g = crate::build::game_dir(paths); let old = &paths.old_places()[0].1;
-    g.join(crate::build::GAME).is_file() && g.join("build-id.txt").is_file() && (regranwich_import::gamedata::good(&g) || !g.join(regranwich_import::gamedata::NAME).exists() && is_program(old, regranwich_import::LIST))
+    g.join(crate::build::GAME).is_file() && g.join("build-id.txt").is_file() && (regranwich_import::gamedata::good(&g) || !g.join(regranwich_import::gamedata::NAME).exists() && is_program(old, paths.list()))
 }
 
 /// the disc's files are there: every one of the disc's list with its size. The original program is not one of them
-pub fn files_ok(paths: &Paths) -> bool { files_ok_for(paths, regranwich_import::LIST) }
+pub fn files_ok(paths: &Paths) -> bool { files_ok_for(paths, paths.list()) }
 fn files_ok_for(paths: &Paths, list: &str) -> bool {
     let rows = regranwich_import::rows(list); let size = |p: PathBuf, n: u64| fs::metadata(p).is_ok_and(|m| m.is_file() && m.len() == n);
     !rows.is_empty() && rows.iter().filter(|r| !regranwich_import::left_out(&r.path)).all(|r| size(paths.files.join("disc").join(&r.path), r.size)
@@ -167,13 +186,17 @@ fn files_ok_for(paths: &Paths, list: &str) -> bool {
 }
 
 /// Worker: takes the disc's files over. An install whose files are damaged is replaced only after the new ones are complete and checked.
+/// The disc says which edition it is; that one is played from now on, and the other one, if it is here, stays as it is.
 pub fn take_disc(from: &Path, paths: &Paths, p: Shared) {
-    let r = take_disc_from(from, paths, regranwich_import::LIST, &p);
+    let r = regranwich_import::edition(from).and_then(|e| {
+        let to = paths.with(e); take_disc_from(from, &to, to.list(), &p)?; own_settings(&to);
+        to.choose().map_err(|e| format!("{}: {e}", to.cfg.display()))
+    });
     if let Ok(mut g) = p.lock() { g.error = r.err(); g.finished = true; }
 }
 /// Worker: only the original program; everything else stays as it is. `repair`: not for a build, only for the game's data file.
 pub fn take_program(from: &Path, paths: &Paths, repair: bool, p: Shared) {
-    let r = take_program_from(from, paths, regranwich_import::LIST, repair, &p);
+    let r = take_program_from(from, paths, paths.list(), repair, &p);
     if let Ok(mut g) = p.lock() { g.error = r.err(); g.finished = true; }
 }
 fn take_program_from(from: &Path, paths: &Paths, list: &str, repair: bool, p: &Shared) -> Result<(), String> {
@@ -187,10 +210,10 @@ fn take_program_from(from: &Path, paths: &Paths, list: &str, repair: bool, p: &S
 fn take_disc_from(from: &Path, paths: &Paths, list: &str, p: &Shared) -> Result<(), String> {
     let all = regranwich_import::bytes(list);
     if let Ok(mut g) = p.lock() { *g = Progress { total: all, file: crate::text::tr("Copying the disc").into(), ..Default::default() }; }
-    fs::create_dir_all(&paths.root).map_err(|e| format!("Cannot create {}: {e}", paths.root.display()))?;
+    fs::create_dir_all(&paths.own).map_err(|e| format!("Cannot create {}: {e}", paths.own.display()))?;
     let need = all + (64 << 20);
     if let Some(free) = free_bytes(&paths.root).filter(|f| *f < need) { return Err(format!("Not enough free disk space for the game's files: {} MB needed, {} MB free.", need >> 20, free >> 20)); }
-    let (new, old) = (paths.root.join("files.new"), paths.root.join("files.old"));
+    let (new, old) = (paths.own.join("files.new"), paths.own.join("files.old"));
     // a folder of the same name that is not ours (a data folder put where the player keeps other things) is never moved or deleted
     for d in [&paths.files, &new, &old] {
         let strange = fs::read_dir(d).into_iter().flatten().flatten().any(|e| !["disc", "game", regranwich_import::MARK].iter().any(|n| e.file_name() == *n));
@@ -205,6 +228,15 @@ fn take_disc_from(from: &Path, paths: &Paths, list: &str, p: &Shared) -> Result<
     fs::rename(&new, &paths.files).map_err(|e| format!("Cannot write {}: {e}", paths.files.display()))?;
     let _ = gone(&old); Ok(())
 }
+
+/// An edition's first start: the player's keys and settings are taken over from the other edition; saved games are not, the levels differ.
+fn own_settings(paths: &Paths) {
+    let (to, from) = (paths.saves(), paths.other().saves());
+    if to.is_dir() || !from.is_dir() || fs::create_dir_all(&to).is_err() { return; }
+    for f in ["config.pc", "settings.cfg"] { if from.join(f).is_file() { if let Err(e) = fs::copy(from.join(f), to.join(f)) { eprintln!("[launcher] {f}: {e}"); } } }
+}
+/// the other edition's files are here too
+pub fn other_here(paths: &Paths) -> bool { let o = paths.other(); o.files.is_dir() && files_ok(&o) }
 
 /// How the game starts, chosen on the launcher's page (the game's own old menu is not shown).
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -361,7 +393,7 @@ mod tests {
         fs::write(user.join("launcher.cfg"), "").unwrap(); assert_eq!(portable_root_for(&exe, &user), None, "an install in the user folder stays the one in use");
         fs::create_dir_all(d.join("regranwich-data")).unwrap(); assert!(portable_root_for(&exe, &user).is_some());
         let l = lock_instance(&d).unwrap(); assert!(lock_instance(&d).unwrap_err().contains("already running")); drop(l); lock_instance(&d).unwrap();
-        assert_eq!(appimage_of("/a/x.AppImage".into(), "/tmp/.mount".into(), "/tmp/.mount/usr/bin/r".into()), Some("/a/x.AppImage".into()));
+        #[cfg(unix)] assert_eq!(appimage_of("/a/x.AppImage".into(), "/tmp/.mount".into(), "/tmp/.mount/usr/bin/r".into()), Some("/a/x.AppImage".into()));
         assert_eq!(appimage_of("/a/x.AppImage".into(), "/tmp/.mount".into(), "/usr/bin/r".into()), None);
         fs::remove_dir_all(d).unwrap();
     }
@@ -369,5 +401,17 @@ mod tests {
     fn notes_survive_a_round() {
         let d = dir("cfg"); let f = d.join("sub/launcher.cfg"); let mut c = Cfg::load(&f); assert!(c.map.is_empty());
         c.set("tool.java", "/opt/a=b"); c.save(&f).unwrap(); assert_eq!(Cfg::load(&f).get("tool.java"), Some("/opt/a=b")); fs::remove_dir_all(d).unwrap();
+    }
+    #[test]
+    fn two_editions_side_by_side() {
+        let d = dir("two"); let e = Paths::at(d.clone()); let u = e.other();
+        assert_eq!((&e.files, &u.files, &u.cfg), (&d.join("files"), &d.join("usa/files"), &e.cfg)); assert_eq!((u.edition, u.other().files), (Edition::Usa, e.files.clone()));
+        assert_eq!((crate::build::game_dir(&e), crate::build::game_dir(&u), crate::build::cache_dir(&u)), (d.join("game"), d.join("usa/game"), crate::build::cache_dir(&e))); assert_ne!(e.original(), u.original());
+        assert_eq!(e.chosen(), Edition::Europe); u.choose().unwrap(); assert_eq!(e.chosen(), Edition::Usa); e.choose().unwrap(); assert_eq!(u.chosen(), Edition::Europe);
+        // keys and settings go along once, saved games do not
+        fs::create_dir_all(e.saves()).unwrap(); for f in ["config.pc", "settings.cfg", "Savedata.dat"] { fs::write(e.saves().join(f), "eu").unwrap(); }
+        own_settings(&u); assert!(u.saves().join("config.pc").is_file() && u.saves().join("settings.cfg").is_file() && !u.saves().join("Savedata.dat").exists());
+        fs::write(e.saves().join("config.pc"), "new").unwrap(); own_settings(&u); assert_eq!(fs::read_to_string(u.saves().join("config.pc")).unwrap(), "eu");
+        assert!(!other_here(&e)); fs::remove_dir_all(d).unwrap();
     }
 }

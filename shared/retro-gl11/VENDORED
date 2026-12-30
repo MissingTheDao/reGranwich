@@ -1,7 +1,7 @@
-# copy of retro-gl11-regranwich, commit 42b7a02; fixes go there first, then the copy is renewed (tools/release/collect_shared.py)
+# copy of retro-gl11-regranwich, commit 106b98d; fixes go there first, then the copy is renewed (tools/release/collect_shared.py)
 # changed in the copy: Cargo.toml only (paths of the neighbouring crates, entries of tests and examples that are not copied)
 # licence: MIT OR Apache-2.0; files and sha256 (sha256sum -c VENDORED, comment lines ignored):
-6a76c4b81ab78d7a1258bd5a5fff965b391072aea25afc4f246218fad93df79a  CHANGELOG.md
+4a122d47a20a24cccf26cdcf41050a519b6f6a70ac4967802e00fc05e3a54f48  CHANGELOG.md
 be4f2b1b4e6db3bbb0db5f432d50595263dcbb6d00e999c853dfe6ebcb1d7450  Cargo.toml
 a6cba85bc92e0cff7a450b1d873c0eaa2e9fc96bf472df0247a26bec77bf3ff9  LICENSE-APACHE
 b54d5f76532be9a522a88991cce4f13232a0180e36d0235c2416a2747a9b7361  LICENSE-MIT
@@ -11,5 +11,5 @@ b31b858c937f130f913871861905a8b064f5d7bbfff42a389bea70f39a96111a  src/bleed.rs
 c0e7b498b28bcb175a04f68140273ba7177e3abd22f79adbeccd274ed32d0f5f  src/dither.rs
 73b777342aea8d7e86eb30d0cdea6c93bf61f6b3fe0c25c320e6adc004ab2eb0  src/lib.rs
 f9574d6b29db412460f9f8f5b988c98c188c60701f286887cca140a6a6b3bdef  src/mips.rs
-c87e58f380506ca0598a78d3369d92242f1f070eb6f1d512e844e6e393a7a205  src/render.rs
+4e0f37944b4f90fe5353430a418f2f530ce1121d1b8c43220aed673460bd5f7c  src/render.rs
 117b5f1916d538e5d58d72f01e06f32f9a0b4d31e57c1eb7139c593454ed9e6e  src/state.rs

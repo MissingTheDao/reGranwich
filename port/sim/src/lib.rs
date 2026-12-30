@@ -11,6 +11,10 @@ pub mod stub_host;
 /// The memory image and its harness hooks: the shared runtime's (generated code calls crate::mem::*).
 pub mod mem { pub use a2m_gen_runtime::mem::*; }
 
+/// Where the original stands still for ever because a pool of the level is used up (tools/game/gen_tree.py `name_dead_ends`): the program stops here and says so.
+#[cold]
+pub fn dead_end(f: u32) -> ! { panic!("the game has run out of room for its objects (at {f:#x})") }
+
 /// The scratch stack of the generated code's locals lives here (outside the exe image 0x400000..0x640000).
 pub mod anim { pub const SCRATCH: u32 = 0x7000_0000; }
 

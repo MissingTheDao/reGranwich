@@ -16,10 +16,12 @@ buttons	label	button pictures	images des boutons	tastenbilder	dibujos de botones
 jump	label	jump help	aide au saut	sprunghilfe	ayuda de salto	aiuto nel salto	ajuda no pulo	springhulp
 vibration	label	vibration	vibrations	vibration	vibración	vibrazione	vibração	trilling
 textures	label	clean textures	textures nettes	saubere texturen	texturas limpias	texture pulite	texturas limpas	schone texturen
+models	label	full models	modèles complets	volle modelle	modelos completos	modelli completi	modelos completos	volle modellen
 letters	label	sharp letters	lettres nettes	scharfe schrift	letras nítidas	lettere nitide	letras nítidas	scherpe letters
 hud	label	panel at the edges	tableau aux bords	anzeige am rand	panel en los bordes	pannello ai bordi	painel nas bordas	paneel aan de rand
 wake	label	wide activation	activation large	weite aktivierung	activación amplia	attivazione ampia	ativação ampla	brede activering
 unplug	label	pause if unplugged	pause si débranchée	pause ohne gamepad	pausa sin mando	pausa senza pad	pausa sem controle	pauze zonder pad
+freezes	label	repair freezes	éviter les blocages	hänger beheben	evitar bloqueos	evita i blocchi	evitar bloqueios	vastlopers verhelpen
 yes	value	yes	oui	ja	sí	sì	sim	ja
 no	value	no	non	nein	no	no	não	nee
 original	value	original	original	original	original	originale	original	origineel

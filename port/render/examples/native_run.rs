@@ -476,7 +476,7 @@ fn tour(mem: &mut Mem) {
     let mut t = T.lock().unwrap(); t.0 += 1;
     let b = mem.u32(0x639b30);
     if t.2 == 0 { if let Some(l) = std::env::var("REGRANWICH_DIAG_TOUR").ok().and_then(|v| v.split(',').nth(2)?.parse().ok()) { t.1 = l; if t.0 > 30 { t.0 = t.0.max(stay); } } }
-    let stay = if t.2 > 0 && t.2 % 2 == 0 && render::env_set!("REGRANWICH_DIAG_KEYS") { std::env::var("REGRANWICH_DIAG_TOUR").ok().and_then(|v| v.split(',').nth(1)?.parse().ok()).unwrap_or(stay.min(60)) } else { stay };   // RETRY: nothing to play there
+    let stay = if t.2 > 0 && t.2 % 2 == 0 && (render::env_set!("REGRANWICH_DIAG_KEYS") || render::env_set!("REGRANWICH_DIAG_PADS")) { std::env::var("REGRANWICH_DIAG_TOUR").ok().and_then(|v| v.split(',').nth(1)?.parse().ok()).unwrap_or(stay.min(60)) } else { stay };   // RETRY: nothing to play there
     if t.0 < stay || b == 0 || mem.u16(0x4d593a) != 0 { return; }
     let retry = t.2 % 2 == 1; 
     // on the disc: neither 5 (that is RETRY) nor the levels only the table names
@@ -535,6 +535,7 @@ fn census_hooks(mem: &mut Mem, f: u32, args: &[u32]) {
             let mut v: Vec<i32> = vec![mem.u8(0x4d24a4) as i32]; for i in 0..3 { v.push(if o != 0 { mem.i16(o + 0xfc + 2 * i) as i32 } else { 0 }); } for i in 0..6 { v.push(mem.i32(0x4d5124 + 4 * i)); } let q = mem.u32(0x4d236c); for i in 0..3 { v.push(if q != 0 { mem.i16(q + 0xfc + 2 * i) as i32 } else { 0 }); }
             // camera lead: the camera's own eye (+0x2c), flags (+0xe0), turning speed (+0xe4), the next step's turn (+0xd0, +0xd8), player 1's held buttons
             for a in [0x4d514c, 0x4d5150, 0x4d5154, 0x4d5200, 0x4d5204, 0x4d51f0, 0x4d51f8u32] { v.push(mem.i32(a)); } let g = mem.u32(0x639b30); v.push(if g != 0 { mem.u16(g + 8) as i32 } else { 0 });
+            v.push(mem.i32(0x4cf26c)); for i in [0x7c, 0x7d, 0x7f, 0x8b, 0x1fe, 0x1ff] { v.push(mem.u8(0x4d24a0 + i) as i32); }   // the random state, script variables of the ring game
             let mut w = w.lock().unwrap(); let _ = writeln!(w, "{st} {}", v.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(" ")); let _ = w.flush();
         }
     }
@@ -822,7 +823,7 @@ fn step_hook(mem: &mut Mem, f: u32, args: &[u32]) {
         // the sprite insert 0x41c660 (particles / effects in the world pass): its record's four corners go to the block
         // 0x409700 opens (*0x4d0414 + *0x4d041c x 16, else *0x4d0418), written by 0x41c660 itself
         // the cinema bars (screen fade): 0x464c30 draws both through 0x41d7d0
-        if f == 0x41c660 || (f == 0x41d7d0 && a2m_gen_runtime::calls::CALLS.with(|c| c.borrow().contains(&0x464c30))) {
+        if f == 0x41c660 || f == 0x4204f0 || (f == 0x41d7d0 && a2m_gen_runtime::calls::CALLS.with(|c| c.borrow().contains(&0x464c30))) {
             let b0 = mem.u32(0x4d0414);
             let blk = if b0 == 0 { mem.u32(0x4d0418) } else { b0.wrapping_add(mem.u32(0x4d041c).wrapping_mul(16)) };
             PENDW.with(|p| { let mut p = p.borrow_mut(); for k in 0..4 { p.push((blk + 16 * k, f)); } });
@@ -838,7 +839,8 @@ fn step_hook(mem: &mut Mem, f: u32, args: &[u32]) {
     let blend = render::hfrblend::enabled();
     if f == 0x406600 && render::native::REAL_PLAY.load(std::sync::atomic::Ordering::Relaxed) { render::native::choose_renderer(mem); }
     if f == 0x4014c0 && render::env_set!("REGRANWICH_DIAG_TOUR") { tour(mem); }
-    if f == 0x451370 { render::farobj::arm(mem); }   // the frame draw 0x4013b0 calls it right after the objects
+    if f == 0x465130 { render::fullset::put(mem); }
+    if f == 0x451370 { render::fullset::take(mem); render::farobj::arm(mem); }   // the frame draw 0x4013b0 calls it right after the objects
     if !blend && !render::hfrcensus::enabled() && render::farobj::on() {   // far objects without smooth frames
         if f == 0x465130 { let a = render::farobj::active(mem); render::farobj::select(mem, &a); }
         if f == 0x4347c0 { render::farobj::level_loaded(); }
@@ -858,6 +860,7 @@ fn step_hook(mem: &mut Mem, f: u32, args: &[u32]) {
         thread_local! { static SPRITE_HUD: std::cell::Cell<u32> = const { std::cell::Cell::new(0) }; }
         thread_local! { static PEND: std::cell::Cell<(u32, u32)> = const { std::cell::Cell::new((0, 0)) }; }   // (node, object) whose 0x405820 has not returned yet
         // the occurrence ordinal of an object point id within the tick (tie-breaker for the within-frame duplicates)
+        thread_local! { static FOOT: std::cell::Cell<u32> = const { std::cell::Cell::new(0) }; }
         thread_local! { static ORD: std::cell::RefCell<render::fasthash::HashMap<[u32; 6], u32>> = std::cell::RefCell::new(Default::default()); }
         let a0 = args.first().copied().unwrap_or(0);
         let base = |mem: &Mem| mem.u32(0x4d0418);
@@ -968,12 +971,12 @@ fn step_hook(mem: &mut Mem, f: u32, args: &[u32]) {
                 // the object identity for the jump test and the whole-object snap: the scene node being drawn (0x469aa0's
                 // first argument is the room view, the same for every object of the pass)
                 let root = ROOT.with(|r| r.get());
-                // shadows (the queue drawer 0x464480 draws each queued object's shadow model on a stack node): class 3, never
-                // blended (as before: unkeyed for the blend), keyed only so the draw distance fade-in dithers them with their
-                // caster (*(*0x639a00), the queue's current object, mapped to its root)
+                // shadows (the queue drawer 0x464480 draws each queued object's shadow model on a stack node): class 3, by their caster (*(*0x639a00), the queue's
+                // current object) and the model's point; the last object drawn before, in CK, says nothing about them. They fade in with the caster's root
                 let key = if hud {
                     let caster = mem.u32(mem.u32(0x639a00));
-                    OBJROOT.with(|m| m.borrow().get(&caster).copied()).map(|r| render::blendcore::VKey { class: 3, pass, id: render::hfrblend::hash(&id), obj: r, node: 0 })
+                    let n = ORD.with(|o| { let mut o = o.borrow_mut(); let e = o.entry([0x464480, caster, a0, 0, 0, 0]).or_insert(0); *e += 1; *e });
+                    Some(render::blendcore::VKey { class: 3, pass: 0, id: render::hfrblend::hash(&[0x464480, caster, a0, n]), obj: OBJROOT.with(|m| m.borrow().get(&caster).copied()).unwrap_or(0), node: 0 })
                 } else { Some(render::blendcore::VKey { class: 1, pass, id: render::hfrblend::hash(&id), obj: root, node: NODE.with(|n| n.get()) }) };
                 if mem.u8(a0 + 7) & 0x80 != 0 { if let Some(k) = key.filter(|k| k.class == 1) { render::hfrblend::joint(k.id); } }
                 if let Some(k) = key.filter(|k| k.class == 1) { render::hfrblend::limb(k, (mem.u8(a0 + 7) & 0x80 != 0).then(|| (addr, [mem.f32(addr), mem.f32(addr + 4), mem.f32(addr + 8)])), std::array::from_fn(|i| mem.f32(0x63bbe0 + 4 * i as u32))); }
@@ -1015,6 +1018,16 @@ fn step_hook(mem: &mut Mem, f: u32, args: &[u32]) {
                 }
                 if hud { SPRITE_HUD.with(|h| { h.set(h.get() + 1); if h.get() <= 5 { eprintln!("hfr blend: sprite insert 0x41c660 inside the HUD pass (left unkeyed), record {a0:x}"); } }); }
             }
+            // marks on the ground (0x465540: footprints): each has a place in the list *0x4d2748 as long as it lasts; its corners go through 0x401de0 (record + 4 + 8 x corner)
+            // before its polygon is made by 0x4204f0
+            0x465540 => FOOT.with(|p| p.set(1)),
+            0x451370 => FOOT.with(|p| p.set(0)),
+            0x401de0 if FOOT.with(|p| p.get()) != 0 => FOOT.with(|p| p.set(a0)),
+            0x4204f0 if FOOT.with(|p| p.get()) > 1 => {
+                let b0 = mem.u32(0x4d0414); let blk = if b0 == 0 { base(mem) } else { b0.wrapping_add(mem.u32(0x4d041c).wrapping_mul(16)) };
+                let mark = FOOT.with(|p| p.get()).wrapping_sub(28);
+                for k in 0..4 { render::hfrblend::note(blk + 16 * k, Some(render::blendcore::VKey { class: 3, pass: 0, id: render::hfrblend::hash(&[0x465540, mark, k]), obj: 0, node: 0 })); }
+            }
             // the 2D text / sprite inserts: 0x409700 (through *0x4d0440) opens a block at *0x4d0414 + *0x4d041c x 16 (or
             // keeps *0x4d0418 when *0x4d0414 is 0) and the insert writes 4 vertices there: those addresses never blend
             0x41cff0 | 0x41cb30 => {
@@ -1044,7 +1057,9 @@ fn step_hook(mem: &mut Mem, f: u32, args: &[u32]) {
             // the view of player 0's camera record (eye +0, target +0xc; mode word 0x4d515c)
             0x406280 if a0 == 0x4d5124 => {
                 let rd = |o: u32| [mem.i32(a0 + o), mem.i32(a0 + o + 4), mem.i32(a0 + o + 8)];
-                render::hfrblend::view_build(render::calllog::step_now().unwrap_or(0), mem.u32(0x4d515c), rd(0), rd(0xc));
+                let (eye, tgt) = (rd(0), rd(0xc));
+                render::hfrblend::view_build(render::calllog::step_now().unwrap_or(0), mem.u32(0x4d515c), eye, tgt);
+                if !render::farobj::quiet() { render::widescreen::turn_begin(mem, render::calllog::step_now().unwrap_or(0), eye, tgt); }
             }
             _ => {}
         }
@@ -1064,15 +1079,43 @@ fn step_hook(mem: &mut Mem, f: u32, args: &[u32]) {
         }
     }
     if !plain_play() { census_hooks(mem, f, args); }
+    if f == STEP_FN { render::widescreen::turn_end(mem); }
     render::widescreen::on_entry(mem, f);   // widescreen (live only; a no-op when off)
     render::widescreen::on_entry_args(mem, f, args);
     if f == 0x402040 { let caller = a2m_gen_runtime::calls::CALLS.with(|c| { let c = c.borrow(); c.len().checked_sub(2).map_or(0, |i| c[i]) }); render::widescreen::partner_edge(mem, f, args, caller); }
     render::pad2::on_entry(mem, f);
     render::ps1look::on_entry(mem, f, args);
+    render::evenhud::on_entry(mem, f, args);
     if f != STEP_FN { return; }
     let Some(run) = RUN.with(|r| r.get()) else { return };
     let n = STEP.with(|s| { let v = s.get(); s.set(v + 1); v });
     render::calllog::set_step(n);
+    render::stall::step(n);
+    // REGRANWICH_DIAG_HANG=<step> (test): the game's thread goes round for ever in that step
+    { static AT: std::sync::OnceLock<Option<u32>> = std::sync::OnceLock::new(); if *AT.get_or_init(|| env("REGRANWICH_DIAG_HANG").and_then(|v| v.parse().ok())) == Some(n) { loop { std::hint::spin_loop(); } } }
+    render::playrec::step(n, |piece| {
+        let b = mem.u32(0x639b30); let mut w = render::playrec::Watched { level: if b != 0 { mem.u32(b) } else { 0 }, save: vec![], sum: None };
+        if b != 0 { w.save = mem.read_bytes(b, render::playrec::SAVE_BYTES).unwrap_or_default(); }
+        // one of the pieces of the game's own memory
+        let all: u32 = run.img.writable.iter().map(|r| r.1).sum(); let size = all.div_ceil(render::playrec::CHECK); let (mut at, mut v) = (piece * size, vec![]); let to = (at + size).min(all); let mut base = 0;
+        for &(a, len) in &run.img.writable { while at < to && at < base + len { let k = (to - at).min(base + len - at); v.extend(mem.read_bytes(a + at - base, k as usize).unwrap_or_default()); at += k; } base += len; }
+        w.sum = Some(render::playrec::sum(&[&v]));
+        w
+    });
+    // REGRANWICH_DIAG_TAKE=<step>:<file> (diagnostic): the save block and the random state at that step, as lines for the file below
+    if let Some((s, p)) = std::env::var("REGRANWICH_DIAG_TAKE").ok().as_deref().and_then(|v| v.split_once(':')) { if s.parse() == Ok(n) {
+        let hex = |b: Vec<u8>| b.iter().map(|b| format!("{b:02x}")).collect::<String>();
+        std::fs::write(p, format!("{n} *639b30 {}\n{n} 4cf26c {}\n", hex(mem.read_bytes(mem.u32(0x639b30), 0x2b0).unwrap_or_default()), hex(mem.read_bytes(0x4cf26c, 4).unwrap_or_default()))).expect("state file");
+    } }
+    // REGRANWICH_PUT=<file>: what the capture gave the original at the start of a step (tbtrace put.rs, same file, same moment)
+    static PUTS: std::sync::OnceLock<Vec<(u32, bool, u32, Vec<u8>)>> = std::sync::OnceLock::new();
+    for (s, through, at, b) in PUTS.get_or_init(|| std::env::var("REGRANWICH_PUT").map(|p| std::fs::read_to_string(p).expect("put file")).unwrap_or_default().lines().filter(|l| !l.trim().is_empty()).map(|l| {
+        let w: Vec<&str> = l.split_whitespace().collect(); let a = w[1].trim_start_matches('*');
+        (w[0].parse().expect("put step"), a != w[1], u32::from_str_radix(a, 16).expect("put address"), (0..w[2].len() / 2).map(|i| u8::from_str_radix(&w[2][2 * i..2 * i + 2], 16).expect("put bytes")).collect())
+    }).collect()) { if *s == n {
+        let at = if *through { mem.u32(*at) } else { *at };
+        if at != 0 { mem.write_bytes(at, b); eprintln!("put {n} {at:#x} {} bytes", b.len()); }
+    } }
     // the capture's any-key poke (tbtrace tbcap.rs): pad aux bit 0 sets the window-message flag 0x6396e8 at step start
     if let Some(p) = PAD_AUX.get() { if p.aux(Some(n)) & 1 != 0 { mem.write_bytes(ANYKEY, &1u32.to_le_bytes()); } }
     // not in real play: opening and writing a file every step can hold the game when the player's disk is slow (a hard disk: 200 ms, 2026-12-25)
@@ -1133,6 +1176,13 @@ fn main() {
     let disc = env("REGRANWICH_DISC").map(PathBuf::from);
     let out = PathBuf::from(env("REGRANWICH_OUT").expect("REGRANWICH_OUT"));
     std::fs::create_dir_all(out.join("write")).expect("out dir");
+    // REGRANWICH_REPLAY=<file>: a recorded play again (playrec.rs), in an empty output folder
+    let replay = env("REGRANWICH_REPLAY").map(|f| {
+        if env("REGRANWICH_LIVE").as_deref() != Some("1") || env("REGRANWICH_LIVE_STEPCLOCK").is_some() { panic!("REGRANWICH_REPLAY needs REGRANWICH_LIVE=1"); }
+        render::playrec::load(&f, &out.join("write")).unwrap_or_else(|e| { eprintln!("{e}"); std::process::exit(2) })
+    });
+    // what was asked of this run from outside, before the settings are read: a replay needs the same
+    let asked: Vec<(String, String)> = std::env::vars().filter(|(k, _)| k.starts_with("REGRANWICH_") && !["INSTALL", "DISC", "OUT", "GAME_DATA", "REPLAY", "LIVE", "LIVE_QUIT_SECS", "LIVE_SHOTS", "RUN_HEADER"].contains(&&k[11..])).map(|(k, v)| (format!("env {k}"), v)).collect();
     let header = env("REGRANWICH_RUN_HEADER").unwrap_or_default();
 
     let mut mem = Mem::default();
@@ -1166,11 +1216,12 @@ fn main() {
     // real play needs none of the recorded or measured inputs: without them the built-in ones (display sizes, OpenGL names, driver strings, key names)
     let real = env("REGRANWICH_LIVE").as_deref() == Some("1") && env("REGRANWICH_LIVE_STEPCLOCK").is_none();
     render::native::REAL_PLAY.store(real, std::sync::atomic::Ordering::Relaxed);
-    if real { render::playtimes::arm(); }
+    if real { render::playtimes::arm(); render::stall::watch(); }
     std::panic::set_hook(Box::new(move |info| {
         render::native::flush_logs();
         if render::trouble::trying() { eprintln!("left out: {info}"); return; }
         eprintln!("native_run: stopped at step {:?}: {info}", render::calllog::step_now());
+        render::playrec::finish();
         if std::thread::current().name() == Some("main") { render::trouble::tell(&render::trouble::trap_text(&info.to_string(), render::calllog::step_now())); }
     }));
     let live_modes = || include_str!("../../../tools/game/display_modes_live.txt").lines().filter(|l| !l.starts_with('#')).collect::<String>().replace(' ', "");
@@ -1329,6 +1380,8 @@ fn main() {
     // far objects drawn standing still (render only; Modern on, Original off; not together with the wider activation)
     if !live && env("REGRANWICH_FAR_OBJECTS").is_some() { panic!("REGRANWICH_FAR_OBJECTS outside a live run: gate and dry runs are the original game"); }
     render::farobj::configure(live && !actor_dist && render::farobj::from_env(env("REGRANWICH_FAR_OBJECTS").as_deref(), &preset).expect("far objects setting"));
+    if !live && env("REGRANWICH_FULL_MODELS").is_some() { panic!("REGRANWICH_FULL_MODELS outside a live run: gate and dry runs are the original game"); }
+    render::fullset::configure(live && render::fullset::from_env(env("REGRANWICH_FULL_MODELS").as_deref(), &preset).expect("full models setting"));
     let edge = render::farobj::edge_from_env(env("REGRANWICH_EDGE_OBJECTS").as_deref(), render::farobj::on()).expect("edge objects setting");
     if edge && (!live || !render::farobj::on()) { panic!("REGRANWICH_EDGE_OBJECTS=on needs a live run with the far objects on"); }
     render::farobj::configure_edge(edge);
@@ -1389,7 +1442,7 @@ fn main() {
             eprintln!("live: frame rate {pc:?} ({why}; REGRANWICH_FPS {fps}, vsync {vsync}, display {hz:.2} Hz)");
         }
         let (pw, ph) = win.pixel_size();
-        let (ww, wh) = win.size();
+        let (mut ww, mut wh) = win.size();
         let mut r = unsafe { render::glrender::GlRender::new_window(handles, 640, 480) }.unwrap_or_else(|e| render::trouble::stop(&format!("The graphics card could not be used. reGranwich needs a graphics driver with Vulkan; a newer driver may help.\n\n{e}")));
         r.resize_surface(pw, ph);
         let t = render::glrender::RenderTarget::parse(render_target.as_deref().unwrap_or("window")).expect("RETRO_RENDER_HEIGHT: a pixel height or 'window'");
@@ -1422,7 +1475,7 @@ fn main() {
         }
         // step-clocked replays read no live input (their input is the recording's; a connected
         // controller must not disturb it): no pad support there, except the in-process virtual pad of REGRANWICH_DIAG_HOTPLUG
-        let pads = if env("REGRANWICH_GAMEPAD").as_deref() == Some("0") || (stepclock && env("REGRANWICH_DIAG_HOTPLUG").is_none()) { None } else {
+        let pads = if replay.is_some() || env("REGRANWICH_GAMEPAD").as_deref() == Some("0") || (stepclock && env("REGRANWICH_DIAG_HOTPLUG").is_none()) { None } else {
             // SDL finds HIDAPI pads (e.g. the Steam Controller dongle) a moment after the subsystem starts: poll up to 1 s
             match retro_sdl::gamepad::Pads::open(Some(|a| eprintln!("live: {a}"))).map(|mut p| {
                 for _ in 0..20 { if p.poll().is_some() { break; } std::thread::sleep(std::time::Duration::from_millis(50)); }
@@ -1444,7 +1497,8 @@ fn main() {
         // saturation REGRANWICH_PAD_DEADZONE / REGRANWICH_PAD_OUTER, fractions, default 0.15 / 0.95)
         let radial = match env("REGRANWICH_PAD_RADIAL").as_deref() { Some("1") | Some("on") => true, Some("0") | Some("off") => false, _ => preset == "modern" };
         host.dinput.latch.on = render::livejoy::Latch::from_env(env("REGRANWICH_PAD_LATCH").as_deref(), &preset).expect("pad latch setting");
-        if pads.is_some() { host.dinput.live_joy = Some({ let mut j = render::livejoy::LiveJoy::new(); j.right_stick_camera = rstick; j.right_stick_reversed = matches!(env("REGRANWICH_PAD_RSTICK_REVERSED").as_deref(), Some("1") | Some("on")); j.radial = radial.then(tb_radial); j }); mem.write_bytes(render::livejoy::GAMEPAD_WORD, &1i32.to_le_bytes()); }
+        let had = render::playrec::head("pads").map(str::to_string);   // a replay's controllers are the recording's
+        if pads.is_some() || had.as_deref().is_some_and(|n| n != "0") { host.dinput.live_joy = Some({ let mut j = render::livejoy::LiveJoy::new(); j.right_stick_camera = rstick; j.right_stick_reversed = matches!(env("REGRANWICH_PAD_RSTICK_REVERSED").as_deref(), Some("1") | Some("on")); j.radial = radial.then(tb_radial); j }); mem.write_bytes(render::livejoy::GAMEPAD_WORD, &1i32.to_le_bytes()); }
         let start_esc = match env("REGRANWICH_PAD_START_ESC").as_deref() { Some("1") | Some("on") => true, Some("0") | Some("off") => false, _ => preset == "modern" };
         // controller glyphs in prompts (REGRANWICH_PAD_GLYPHS = on | off overrides the preset: Modern on)
         let glyphs = match env("REGRANWICH_PAD_GLYPHS").as_deref() { Some("1") | Some("on") => true, Some("0") | Some("off") => false, _ => preset == "modern" };
@@ -1461,7 +1515,12 @@ fn main() {
         render::ps1light::configure(render::ps1light::from_env(env("REGRANWICH_PS1_LIGHT").as_deref(), &preset));
         // hi-res HUD / menu art and font: nearest sampling for the 2D screen inserts (REGRANWICH_HIRES_2D overrides
         // the preset: Modern on, Original off)
-        render::hires::configure(match env("REGRANWICH_HIRES_2D").as_deref() { Some("1") | Some("on") => true, Some("0") | Some("off") => false, _ => preset == "modern" });
+        let sharp = match env("REGRANWICH_HIRES_2D").as_deref() { Some("1") | Some("on") => true, Some("0") | Some("off") => false, _ => preset == "modern" };
+        render::hires::configure(sharp); render::evenhud::configure(sharp);
+        let pad_count = pads.is_some() as u32 + pads2.is_some() as u32;
+        if let Some(v) = render::playrec::head("window").and_then(|v| v.split_once('x')) { (ww, wh) = (v.0.parse().unwrap_or(ww), v.1.parse().unwrap_or(wh)); }
+        if let Some(v) = render::playrec::head("shape").and_then(|v| v.split_once(':')) { render::widescreen::configure_shape((v.0.parse().expect("shape"), v.1.parse().expect("shape")));r.set_widescreen(wide); }   // the picture too: on a screen of another shape it was squeezed
+        if let Some(n) = render::playrec::head("lines").and_then(|v| v.parse().ok()) { has.lines = n; }
         host.live = Some(render::liveinput::Live {
             window: Box::new(win), input: render::liveinput::LiveInput::new(render::win32::TOK_WINDOW, (ww, wh), (640, 480)),
             shown_gen: 0, shown_swaps: 0, shown_us: 0,
@@ -1471,11 +1530,21 @@ fn main() {
             // REGRANWICH_LIVE_CLICK=<s>:<x>,<y>[;...]: in-process clicks in client coordinates (unattended smoke runs)
             clicks: env("REGRANWICH_LIVE_CLICK").map(|v| v.split(';').filter_map(|c| { let (t, xy) = c.split_once(':')?; let (x, y) = xy.split_once(',')?;
                 Some((t.trim().parse::<u64>().ok()? * 1_000_000, x.trim().parse().ok()?, y.trim().parse().ok()?)) }).collect()).unwrap_or_default(),
-            pads, pads2, start_esc, start_down: false, back_down: false, motors: Default::default(), scripted: stepclock, gl_us: 0 });
+            pads, pads2, start_esc, start_down: false, back_down: false, back_held: false, motors: Default::default(), scripted: stepclock, gl_us: 0 });
         // the presenter goes into the host only after the window: a panic in between drops the local presenter (its
         // wgpu surface) before the local window, whose drop ends SDL and the Wayland connection (2026-12-08: the
         // other order segfaulted in the swapchain teardown after an early panic)
         host.gl.render = Some(r);
+        match replay {
+            Some(p) => { println!("native_run: REPLAY of a recorded play"); render::playrec::replay(p); }
+            None if real => {
+                let own = std::env::current_exe().and_then(std::fs::read).map_or("?".into(), |b| format!("{:016x}", render::playrec::sum(&[&b])));
+                let (a, b) = render::widescreen::shape(); let mut head = asked;
+                head.extend([("program", own), ("run", header.clone()), ("pads", pad_count.to_string()), ("window", format!("{ww}x{wh}")), ("shape", format!("{a}:{b}")), ("lines", has.lines.to_string())].map(|(k, v)| (k.to_string(), v)));
+                render::playrec::begin(&out, head);
+            }
+            None => {}
+        }
         // last: the audio thread, started before, keeps all cores (Linux hands the choice on to threads started later)
         render::renderthread::pin_fast("game thread");
         println!("native_run: LIVE (wall-time clock, window {}x{}, surface {pw}x{ph}, preset {preset}, widescreen {}, fullscreen {fullscreen})", ww, wh, if wide { let (a, b) = render::widescreen::shape(); format!("{a}:{b}") } else { "off".into() });
@@ -1499,6 +1568,11 @@ fn main() {
         Some(v) => { if !live && !ws_diag { panic!("REGRANWICH_DIAG_NODES outside a live or widescreen-diagnostic run"); } v.parse().expect("REGRANWICH_DIAG_NODES") }
         None => if actor_dist { 3000 } else { 0 },
     };
+    // Told to do something it does not know, an object does nothing instead of holding the whole game for ever (0x44d990, refpatch; the plates'
+    // game, the user's play of 2026-12-29). Real play: on in every look (the settings row "freezes"); step-clocked and reference runs are the shipped game unless told or Modern. REGRANWICH_UNKNOWN_ACTION=on|off
+    let unknown_action = match env("REGRANWICH_UNKNOWN_ACTION").as_deref() { None => real || live && preset == "modern", Some("on") => true, Some("off") => false, Some(x) => panic!("REGRANWICH_UNKNOWN_ACTION={x}: on or off") };
+    if !live && !ws_diag && unknown_action { panic!("REGRANWICH_UNKNOWN_ACTION outside a live run: gate and dry runs are the original game"); }
+    if unknown_action { mem.write_bytes(0x483fe4, &1i32.to_le_bytes()); }
     if node_extra != 0 { mem.write_bytes(0x483fe8, &(node_extra.clamp(0, 0x7fff) as i16).to_le_bytes()); }
     // the GL render host (GPU, headless; only in a GPU window): REGRANWICH_FRAMES=<step>,<step>... dumps those frames
     if let (false, Some(list)) = (live, env("REGRANWICH_FRAMES")) {

@@ -249,8 +249,8 @@ struct Test { dir: String, steps: std::collections::VecDeque<String>, until: Ins
 impl Test { fn new() -> Option<Test> { let v = std::env::var("REGRANWICH_LAUNCHER_TEST").ok()?; let (d, s) = v.split_once(';')?; Some(Test { dir: d.into(), steps: s.split(',').map(String::from).collect(), until: Instant::now(), joy: std::ptr::null_mut(), down: None }) } }
 
 /// One opening of the window, until the game is to start (Some) or the player quits (None).
-fn session(pages: &mut Pages<Real>, paths: &Paths, test: &mut Option<Test>) -> Result<Option<Start>, String> {
-    pages.host.options.read(); let (size, full) = pages.host.options.window(); let mut settle = screen::Settle::new(last_place()); let mut w = Window::open(paths, size, full)?; let mut pads = Padlist::default(); let mut pad: Option<&'static str> = None;
+fn session(pages: &mut Pages<Real>, test: &mut Option<Test>) -> Result<Option<Start>, String> {
+    pages.host.options.read(); let mut edition = pages.host.paths().edition; let (size, full) = pages.host.options.window(); let mut settle = screen::Settle::new(last_place()); let mut w = Window::open(pages.host.paths(), size, full)?; let mut pads = Padlist::default(); let mut pad: Option<&'static str> = None;
     unsafe { let m = SDL_GetCurrentDisplayMode(SDL_GetDisplayForWindow(w.win)); if !m.is_null() { pages.host.options.lines = ((*m).h as f32 * (*m).pixel_density) as u32; } }
     let mut redraw = true; let mut art = 0;
     loop {
@@ -320,7 +320,7 @@ fn session(pages: &mut Pages<Real>, paths: &Paths, test: &mut Option<Test>) -> R
         let full = pages.host.options.window().1; if full != w.full { w.full = full; unsafe { SDL_SetWindowFullscreen(w.win, full); } redraw = true; }
         if redraw || busy {
             // the disc's files may have just come, or another language been chosen
-            if art == 0 || w.language != text::language() { w.dress(paths); if w.art.is_some() { desktop::install(); } } art = (art + 1) % 60;
+            if art == 0 || w.language != text::language() || edition != pages.host.paths().edition { edition = pages.host.paths().edition; w.dress(pages.host.paths()); if w.art.is_some() { desktop::install(); } } art = (art + 1) % 60;
             let l = w.lay(pages, pad); w.draw(&l); if let Some(s) = &shot { w.shot(s); } unsafe { SDL_RenderPresent(w.ren); } redraw = false;
         }
     }
@@ -343,8 +343,8 @@ fn keyboard(pages: &mut Pages<Real>, w: &mut Window, c: SDL_Scancode, again: boo
 /// The launcher, from its window's opening to the last closing: after each game it is there again.
 pub fn run(paths: &Paths) -> Result<u8, String> {
     let mut pages = Pages::new(Real::new(paths.clone())); let mut test = Test::new();
-    while let Some(s) = session(&mut pages, paths, &mut test)? {
-        let r = setup::game_command(paths, s).and_then(|mut c| { if let Some(p) = last_place() { c.env(screen::ENV, screen::text(p)); } c.status().map_err(|e| e.to_string()) });
+    while let Some(s) = session(&mut pages, &mut test)? {
+        let r = setup::game_command(pages.host.paths(), s).and_then(|mut c| { if let Some(p) = last_place() { c.env(screen::ENV, screen::text(p)); } c.status().map_err(|e| e.to_string()) });
         pages.ended(match r {
             Ok(s) if s.success() => None,
             Ok(s) => Some(format!("{} ({s})", tr("The game did not end properly."))),

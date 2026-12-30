@@ -34,6 +34,8 @@ pub struct FrameKeys {
     /// between two others (vertex, and the edge's two)
     pub front: HashSet<[u64; 3]>,
     pub edges: Vec<(u32, u32, u32)>,
+    /// near cut: the key index of a corner it made -> the polygon it belongs to (pass, its three corners' ids, sorted)
+    pub part_of: HashMap<u32, (u32, [u64; 3])>,
     /// stiff parts: ids of the joint points (0x408d00: point byte +7 bit 0x80, the mean of two nodes' placements)
     pub joints: HashSet<u64>,
     /// characters: (object root, skeleton node) -> the view matrix 0x63bbe0 its points were placed with (0x409640), and for a joint
@@ -321,7 +323,7 @@ pub fn take_frame() -> FrameKeys {
             FrameKeys {
                 keys,
                 switched,
-                behind: std::mem::take(&mut c.behind), front: std::mem::take(&mut c.front), edges: Vec::new(),
+                behind: std::mem::take(&mut c.behind), front: std::mem::take(&mut c.front), edges: Vec::new(), part_of: HashMap::default(),
                 joints: std::mem::take(&mut c.joints),
                 limbs: { c.limb_last = None; std::mem::take(&mut c.limbs).into_iter().filter_map(|(k, v)| v.map(|v| (k, v))).collect() },
                 first: std::mem::take(&mut c.first),

@@ -7,8 +7,8 @@ a2m-engine/crates/a2m-dsmix	16ce7a3	MIT OR Apache-2.0
 a2m-engine/crates/a2m-clocklaw	16ce7a3	MIT OR Apache-2.0
 a2m-engine/win/dinput-replay/src/pad.rs	16ce7a3	MIT OR Apache-2.0
 retro-audio	cdcc599	MIT OR Apache-2.0
-retro-gl11-regranwich	42b7a02	MIT OR Apache-2.0
-retro-wgpu-regranwich	1229788	MIT OR Apache-2.0
+retro-gl11-regranwich	106b98d	MIT OR Apache-2.0
+retro-wgpu-regranwich	692153f	MIT OR Apache-2.0
 retro-sdl-regranwich	21a0cef	MIT OR Apache-2.0
 retro-hfr	38a1bbd	MIT OR Apache-2.0
 retro-cores	d72e23b	MIT OR Apache-2.0

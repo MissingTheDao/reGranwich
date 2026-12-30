@@ -42,7 +42,7 @@ pub fn front_end(mem: &mut Mem, sim: &Sim, out: &mut dyn OutsideB) -> u32 {
         // the player left the game (the pause menu's way out, or No after the last life): back to the launcher
         eprintln!("the game goes back to its first menu, from level {}", mem.u32(mem.u32(SAVE_BLOCK)));
         // REGRANWICH_DIAG_KEYS (test tours with random keys): they left it by chance; it starts again
-        if std::env::var_os("REGRANWICH_DIAG_KEYS").is_none() { mem.set_i32(STATE, 0); return 1; }
+        if std::env::var_os("REGRANWICH_DIAG_KEYS").is_none() && std::env::var_os("REGRANWICH_DIAG_PADS").is_none() { mem.set_i32(STATE, 0); return 1; }
     }
     // in the menu's order
     mem.set_u8(LEVEL_TEXT, 0);

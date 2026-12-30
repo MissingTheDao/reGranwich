@@ -118,6 +118,8 @@ pub struct Live {
     pub gl_us: u64,
     /// B's back state at the last pump (with start_esc: B sends F4, the game's menu back, while a menu is open)
     pub back_down: bool,
+    /// B is held since it was the menu's "back"
+    pub back_held: bool,
 }
 
 /// (hwnd, message, wParam, lParam) as the host queue holds them

@@ -255,6 +255,24 @@ def tree_id(d):
     return h.hexdigest()
 
 
+# Windows: the longest cache folder that leaves room for the build's longest path below it (the launcher's build::MAX_CACHE is the same, and moves the build elsewhere; this check is for
+# this script started by hand)
+MAX_CACHE = 98
+
+
+def verbatim(path, windows=None):
+    """Windows: the \\\\?\\ form of an absolute path, which may be longer than 259 characters"""
+    if not (WIN if windows is None else windows) or path.startswith('\\\\?\\'):
+        return path
+    return '\\\\?\\UNC\\' + path[2:] if path.startswith('\\\\') else '\\\\?\\' + path
+
+
+def left_out(name, tool):
+    """an entry of a tool's archive that the build does not need (build_tools.json `leave_out`: folders below the archive's one top folder): the longest names of Ghidra's archive are there"""
+    rest = name.replace('\\', '/').partition('/')[2]
+    return any(rest.startswith(p) for p in tool.get('leave_out', ()))
+
+
 def build_path(path, short, windows):
     """(the form of `path` the build uses, None) or (None, the offending character). Windows: a path with a non-ASCII
     character goes through its 8.3 short form ("Bob’s" reached SDL's CMake + mingw32-make as
@@ -402,8 +420,8 @@ def source_key():
     return key_of('sources', rows)
 
 
-def gen_matches(manifest):
-    """the generated sources in the tree are exactly the ones `manifest` lists (sha256  path, relative to the generated folder)"""
+def gen_matches(manifest, folder=None):
+    """the generated sources in the tree (or in `folder`) are exactly the ones `manifest` lists (sha256  path, relative to the generated folder)"""
     try:
         rows = [l.split(None, 1) for l in open(manifest, encoding='utf-8') if l.strip()]
     except OSError:
@@ -411,7 +429,7 @@ def gen_matches(manifest):
     if not rows:
         return False
     for sha, rel in rows:
-        p = os.path.join(ROOT, *GEN, rel.strip())
+        p = os.path.join(folder or os.path.join(ROOT, *GEN), rel.strip())
         if not os.path.isfile(p) or sha_file(p) != sha:
             return False
     return True
@@ -422,6 +440,7 @@ def key_of(*parts):
 
 
 class Build:
+    exe_sha = None
     again = False   # the decompile and what follows are done once more: what the player sees says so
 
     def __init__(self, a):
@@ -627,8 +646,28 @@ class Build:
                 return r
         return None
 
+    def ed(self):
+        return (self.edition() or ['eu'])[0]
+
     def manifest(self):
-        return os.path.join(ROOT, *MANIFEST)
+        ed = self.ed()
+        return os.path.join(ROOT, *MANIFEST[:-1], 'gen.sha256' if ed == 'eu' else 'gen.%s.sha256' % ed)
+
+    def kept_gen(self):
+        """where the edition's generated sources are kept: the tree holds only those of the last build, and a player can have both discs"""
+        return os.path.join(self.cache, 'gen-' + self.ed())
+
+    def bring_gen(self, manifest):
+        """the kept ones into the tree, if they are this version's; with the time of now, or cargo takes them for older than its last build, which was the other edition's"""
+        k = self.kept_gen()
+        if not gen_matches(manifest) and os.path.isdir(k) and gen_matches(manifest, k):
+            shutil.copytree(k, os.path.join(ROOT, *GEN), dirs_exist_ok=True, copy_function=shutil.copyfile)
+
+    def keep_gen(self, manifest):
+        k = self.kept_gen()
+        if gen_matches(manifest) and not gen_matches(manifest, k):
+            rmtree_rw(k, ignore_errors=True)
+            shutil.copytree(os.path.join(ROOT, *GEN), k, ignore=lambda d, n: [x for x in n if x not in {l.split(None, 1)[1].strip() for l in open(manifest, encoding='utf-8') if l.strip()}])
 
     # stages
     def check_own(self):
@@ -659,6 +698,8 @@ class Build:
 
     def preflight(self):
         self.check_own()
+        if WIN and len(self.cache) > MAX_CACHE:
+            raise Fail("the build folder's path is too long for Windows (%d characters, at most %d work): %s; use a shorter one, for example C:\\Games\\reGranwich" % (len(self.cache), MAX_CACHE, self.cache))
         update = self.tools_here()
         free = shutil.disk_usage(self.cache).free
         # the space is for the whole cache folder, so what an earlier or failed build left there (downloads, unpacked tools, cargo's
@@ -682,8 +723,8 @@ class Build:
             raise Fail('bblit2.exe not found: %s' % self.exe)
         self.exe_sha = sha_file(self.exe)
         ed = self.edition()
-        if not ed or ed[0] != 'eu':
-            raise Fail('this is not the game program this build needs, Europe 1.0.3.0 (%s)' % (ed[2] if ed else 'sha256 ' + self.exe_sha))
+        if not ed or ed[3] != 'built':
+            raise Fail('this is not a game program this build knows, Europe or USA 1.0.3.0 (%s)' % (ed[2] if ed else 'sha256 ' + self.exe_sha))
         tree = os.path.join(ROOT, 'tree.sha256')
         if os.path.isfile(tree):   # the shipped tree (export_public.py); a developer tree has none
             bad = [rel for h, rel in (l.split('  ', 1) for l in open(tree, encoding='utf-8').read().split('\n') if l)
@@ -806,7 +847,7 @@ class Build:
                 self.fetch()
             say('PROGRESS unpack %d %d %s' % (i, len(tools), name))
             src = os.path.join(self.cache, 'downloads', os.path.basename(t['url']))
-            dest = os.path.join(self.cache, 'tools', name)
+            dest = verbatim(os.path.join(self.cache, 'tools', name))
             rmtree_rw(dest, ignore_errors=True)
             os.makedirs(dest)
             if t['unpack'] == 'zip':
@@ -814,6 +855,8 @@ class Build:
                     for m in z.infolist():
                         if os.path.isabs(m.filename) or '..' in m.filename.replace('\\', '/').split('/'):
                             raise Fail('%s: unsafe path in the archive: %s' % (name, m.filename))
+                        if left_out(m.filename, t):
+                            continue
                         z.extract(m, dest)
                         mode = (m.external_attr >> 16) & 0o777
                         if mode & 0o111 and not WIN:
@@ -876,7 +919,7 @@ class Build:
             jdk = 'jdk-windows' if WIN else 'jdk-linux'
             with Watch('decompile', decompile_share(Tail(os.path.join(self.logs, 'decompile.log')), self.decomp()), self.again or i > 0, low) as w:
                 r = self.run([sys.executable, 'tools/decompile/decompile_all.py', '--ghidra', self.root('ghidra'), '--exe', self.exe, '--java', self.root(jdk),
-                              '--memory', '4G', '--out', self.decomp(), '--limit', str(limit)], 'decompile', ROOT, ok=(6,))
+                              '--memory', '4G', '--out', self.decomp(), '--limit', str(limit), '--edition', self.ed()], 'decompile', ROOT, ok=(6,))
             low = w.best
             if r != 6:
                 self.seconds('decompile', time.time() - t0)
@@ -1004,6 +1047,7 @@ class Build:
         if not scripts:
             raise Fail('the source tree has no decompile scripts')
         manifest = self.manifest()
+        self.bring_gen(manifest)
         if on('decompile') and on('gen') and gen_matches(manifest):
             # the generated sources on disk already are this version's (an update that does not change them, decided
             # 2026-12-01): no decompile, no generation
@@ -1013,7 +1057,7 @@ class Build:
             self.state['build_id'] = self.build_id
             self.save()
         else:
-            k_dec = key_of('decompile', self.exe_sha, k_dec_tools, scripts, sha_file(os.path.join(ROOT, 'tools', 'release', 'ghidra_run.py')))
+            k_dec = key_of('decompile', self.exe_sha, k_dec_tools, scripts, sha_file(os.path.join(ROOT, 'tools', 'release', 'ghidra_run.py')), *(sha_file(os.path.join(ROOT, 'tools', 'game', f)) for f in ('edition_map.py', 'usa_map.tsv') if self.ed() == 'usa'))
             have_dec = lambda: all(os.path.isdir(os.path.join(self.decomp(), d)) for d in ('dectree', 'dec3n'))
             if on('decompile'): self.staged('decompile', k_dec, self.decompile, have_dec)
             k_gen = key_of('gen', k_dec, sha_file(manifest))
@@ -1037,6 +1081,7 @@ class Build:
                             raise Fail('the generated sources differ from the release in %d attempts; please report it '
                                        '(logs: %s)\n%s' % (attempt, self.logs, '\n'.join(tried)))
                         self.staged('decompile', k_dec, self.decompile, have_dec)
+        self.keep_gen(manifest)
         # cargo follows what it compiles: the generated sources (their manifest) and the port's own sources; cargo itself
         # then recompiles only the crates whose files changed (the source sync keeps unchanged files' times)
         k_cargo = key_of('cargo', sha_file(manifest), k_rust, sha_file(os.path.join(ROOT, 'port', 'Cargo.lock')), ' '.join(cargo_flags()), source_key(), *self.link_id())

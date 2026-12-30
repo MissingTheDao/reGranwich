@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.1.2 with reGranwich's additions
+- `render::COLOR_BY_Q` (off by default): draws with a texture weight q interpolate their colours by it too.
+- A draw call without vertices is skipped.
 - Projective texture coordinates: `State::tex_coord4(s, t, r, q)` (glTexCoord4; r unused), `Vertex::q` (1 for
   `tex_coord`), carried through perspective subdivision and near clipping. A textured primitive with a q other than 1
   gets `PipelineKey::projective` and is drawn with retro-wgpu's `Semantic::TexCoordProj` layout: sampled at

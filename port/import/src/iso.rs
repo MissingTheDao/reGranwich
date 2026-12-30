@@ -52,6 +52,8 @@ fn cue_target(path: &Path) -> Result<PathBuf> {
             if e.file_name().to_string_lossy().eq_ignore_ascii_case(name) && e.path().is_file() { return Ok(dir.join(e.file_name())); }
         }
     }
+    // a renamed copy: the image beside the sheet with the sheet's own name
+    let own = path.with_extension("bin"); if own.is_file() { return Ok(own); }
     Ok(exact)
 }
 
@@ -321,6 +323,9 @@ mod raw_tests {
         check(&d.join("up.cue"));
         std::fs::write(d.join("l1.cue"), b"REM COMMENT \"Tr\xe4ume\"\nFILE \"img.bin\" BINARY\n").unwrap();
         check(&d.join("l1.cue"));
+        // both files renamed, the sheet still names the old one; with no image of its name it stays an error
+        std::fs::write(d.join("renamed.cue"), "FILE \"old name.bin\" BINARY\n").unwrap(); assert!(super::Iso::open(&d.join("renamed.cue")).is_err());
+        std::fs::copy(d.join("img.bin"), d.join("renamed.bin")).unwrap(); check(&d.join("renamed.cue"));
         // a sheet cannot point outside its folder
         for bad in ["../img.bin", "/etc/passwd", "sub/img.bin", "..\\img.bin", "C:img.bin"] {
             std::fs::write(d.join("bad.cue"), format!("FILE \"{bad}\" BINARY\n")).unwrap();

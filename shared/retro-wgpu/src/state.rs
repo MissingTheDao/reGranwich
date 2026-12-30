@@ -386,6 +386,9 @@ pub struct RenderState {
     /// Ordered-dither hiding (fade-in): of each 4x4 pixel block, the `dither_hide` x 16 pixels with the highest Bayer
     /// ranks are discarded (0 = all drawn, 1 = none). A shader switch, not part of the pipeline.
     pub dither_hide: f32,
+    /// With projective texture coordinates (Semantic::TexCoordProj): the vertex colours are interpolated by the same q as the texture, so by depth
+    /// where q = 1 / depth, instead of straight across the screen. Without them it does nothing.
+    pub color_by_q: bool,
     /// PS1 semi-transparency output (with the matching blend set by the caller): 0 none; 1 / 3 (additive, quarter): colour x
     /// vertex alpha; 2 (subtractive): texels whose shape is in their alpha (max rgb < alpha / 4) output alpha = texel alpha x
     /// vertex alpha and no colour (for ONE / ONE_MINUS_SRC_ALPHA reverse-subtract: they darken), other texels their colour
@@ -413,6 +416,7 @@ impl Default for RenderState {
             flat_shading: false,
             alpha_to_coverage: false,
             dither_hide: 0.0,
+            color_by_q: false,
             ps1_mode: 0,
         }
     }

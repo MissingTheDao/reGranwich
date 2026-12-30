@@ -98,6 +98,7 @@ fn start_menu() {
 #[cfg(test)]
 mod t {
     /// the entry for an AppImage path with a space, written into a scratch XDG_DATA_HOME
+    #[cfg(not(windows))]
     #[test]
     fn entry() {
         let d = std::env::temp_dir().join(format!("rg-desktop-{}", std::process::id()));

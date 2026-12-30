@@ -15,9 +15,15 @@ const DATA: (u32, u32) = (0x484000, 0x1b949c);
 /// beside the program and nowhere else; the harness, whose program lies in cargo's folder, names its own (REGRANWICH_GAME_DATA)
 pub fn place() -> PathBuf { std::env::var_os("REGRANWICH_GAME_DATA").map(PathBuf::from).unwrap_or_else(|| std::env::current_exe().ok().and_then(|p| Some(p.parent()?.join("game-data.bin"))).unwrap_or_else(|| "game-data.bin".into())) }
 
+static USA: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+/// is the loaded data file the USA program's? Known after `load`
+pub fn usa() -> bool { USA.load(std::sync::atomic::Ordering::Relaxed) }
+fn is_usa(d: &[u8]) -> bool { d.get(12..15) == Some(b"us-") }
+
 /// The file's areas into `mem`, its texts, and what the image is. An error is one line for the player.
 pub fn load(mem: &mut Mem, file: &Path) -> Result<(Image, Strings), String> {
     let d = std::fs::read(file).map_err(|e| format!("{} cannot be read ({e}). Start reGranwich's launcher: it makes the file again.", file.display()))?;
+    USA.store(is_usa(&d), std::sync::atomic::Ordering::Relaxed);
     map(mem, &d).map_err(|e| format!("{} is damaged ({e}). Start reGranwich's launcher: it makes the file again.", file.display()))
 }
 fn map(mem: &mut Mem, d: &[u8]) -> Result<(Image, Strings), String> {

@@ -1,0 +1,4 @@
+# what Ghidra finds by itself in the European program and otherwise in this one (EditionFix.java, after AddMissing.java)
+data 4d24a0 4
+data 4d26a4 2
+data 639984 1

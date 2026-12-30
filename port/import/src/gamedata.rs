@@ -4,14 +4,13 @@
 //! u32 address, u32 stored length, u32 full length (zeros after the stored bytes); then the areas' bytes in that order; last 8 bytes FNV-1a 64 of all before.
 //! Kind 0: memory at the address. Kind 1: texts, each u32 number, u32 length, bytes (Windows-1252), sorted by number.
 //! The format is shared with the sibling port, which writes kind 0 only.
-use crate::sha256;
+use crate::{edition::Edition, sha256};
 use std::fs;
 use std::path::{Path, PathBuf};
 
 pub const NAME: &str = "game-data.bin";
 pub const VERSION: u32 = 1;
 const MAGIC: &[u8; 8] = b"PORTDATA";
-const EDITION: &str = "eu-1.0.3.0";
 const HEAD: usize = 8 + 4 + 16 + 32 + 4;
 
 fn le16(d: &[u8], o: usize) -> Result<usize, String> { d.get(o..o + 2).map(|b| u16::from_le_bytes([b[0], b[1]]) as usize).ok_or_else(|| "the program file is cut off".into()) }
@@ -56,17 +55,18 @@ fn texts(d: &[u8], at: usize, secs: &[Section]) -> Result<Vec<(u32, Vec<u8>)>, S
 
 /// The file's bytes from the original program's bytes. No area is ever taken from a section that holds machine code.
 pub fn from_exe(d: &[u8]) -> Result<Vec<u8>, String> {
+    let mut sha = sha256::Sha256::new(); sha.update(d); let sha = sha.finish(); let edition = Edition::of(&sha256::hex(&sha));
     let (base, rsrc, secs) = sections(d)?; let mut areas: Vec<(u32, u32, u32, Vec<u8>)> = Vec::new();
     for name in [".rdata", ".data"] {
         let s = secs.iter().find(|s| s.name == name).ok_or_else(|| format!("the program has no {name}"))?;
         if s.flags & 0x2000_0020 != 0 { return Err(format!("{name} holds machine code")); }
-        areas.push((0, base + s.va as u32, s.full as u32, d.get(s.raw..s.raw + s.stored).ok_or("the program file is cut off")?.to_vec()));
+        let mut b = d.get(s.raw..s.raw + s.stored).ok_or("the program file is cut off")?.to_vec(); if edition == Edition::Usa { crate::edition::settle(base + s.va as u32, &mut b)?; }
+        areas.push((0, base + s.va as u32, s.full as u32, b));
     }
     let mut t = Vec::new(); for (n, s) in texts(d, rsrc, &secs)? { t.extend(n.to_le_bytes()); t.extend((s.len() as u32).to_le_bytes()); t.extend(s); }
     if t.is_empty() { return Err("the program has no texts".into()); }
     areas.push((1, 0, t.len() as u32, t));
-    let mut sha = sha256::Sha256::new(); sha.update(d);
-    let mut out = MAGIC.to_vec(); out.extend(VERSION.to_le_bytes()); let mut e = [0; 16]; e[..EDITION.len()].copy_from_slice(EDITION.as_bytes()); out.extend(e); out.extend(sha.finish());
+    let mut out = MAGIC.to_vec(); out.extend(VERSION.to_le_bytes()); let mut e = [0; 16]; e[..edition.name().len()].copy_from_slice(edition.name().as_bytes()); out.extend(e); out.extend(sha);
     out.extend((areas.len() as u32).to_le_bytes());
     for (kind, at, full, b) in &areas { for v in [*kind, *at, b.len() as u32, *full] { out.extend(v.to_le_bytes()); } }
     for a in areas { out.extend(a.3); }

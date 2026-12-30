@@ -6,9 +6,10 @@ Usage: export_public.py <outdir> [--list] [--allow-dirty]   (--list: print what 
        export_public.py --scan-commits <rev range>  (the commit messages of the range, e.g. v0.1.0..HEAD)
 Lint rules: label (Ghidra address labels), process (parity-plan row tags), locals (Ghidra local names: a quoted decompile statement), syntax (decompiler
 syntax outside the translator inputs), internal (local-only markers), names (other projects and private paths, private
-list tools/private/lint_names.txt, never exported), absent (a *.md that is not in the public tree), binary (only allowed asset types). No opt-out comments.
+list tools/private/lint_names.txt, never exported), absent (a *.md that is not in the public tree), binary (only allowed asset types), lineends (a script that writes
+text without saying how lines end: on Windows the file is another one, a package of ours could not build there). No opt-out comments.
 Exit 1 if the scan finds anything."""
-import collections, fnmatch, hashlib, os, re, shutil, subprocess, sys
+import ast, collections, fnmatch, hashlib, os, re, shutil, subprocess, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 # the public tree: an explicit allow-list (fnmatch; '*' also matches '/'). What a player's build needs: the port's own
@@ -19,7 +20,7 @@ PUBLIC = ['README.md', 'docs/drums-widescreen.png', 'CHANGELOG.md', 'LICENSE-MIT
           'port/render/src/*', 'port/render/assets/*', 'port/render/examples/native_run.rs', 'port/tb-formats/Cargo.toml',
           'port/tb-formats/src/*',
           'port/import/Cargo.toml', 'port/import/src/*', 'port/launcher/Cargo.toml', 'port/launcher/src/*', 'port/launcher/build.rs', 'port/launcher/assets/*', 'tools/tables/*', 'tools/game/display_modes_live.txt', 'tools/decompile/decompile_all.py', 'tools/game/a2mtools.py', 'tools/game/translate.py',
-          'tools/game/gen.sha256', 'tools/game/crt_inline.py', 'tools/game/host_vtable.tsv', 'tools/release/gen_game.py', 'tools/release/build_game.py', 'tools/release/build_tools.json', 'tools/release/ghidra_run.py',
+          'tools/game/gen.sha256', 'tools/game/gen.usa.sha256', 'tools/game/usa_map.tsv', 'tools/game/usa_pointers.tsv', 'tools/game/edition.py', 'tools/game/edition_map.py', 'tools/decompile/usa/*', 'tools/game/crt_inline.py', 'tools/game/host_vtable.tsv', 'tools/release/gen_game.py', 'tools/release/build_game.py', 'tools/release/build_tools.json', 'tools/release/ghidra_run.py',
           'tools/release/own_tools.py', 'tools/release/test_build_files.py', 'tools/release/test_own_tools.py',
           'tools/game/c2rs_run.py', 'tools/game/objdump_compat.py',
           'tools/game/refpatches/*', 'tools/game/c2rs_calls/*', 'tools/game/host_boundary.tsv', 'tools/game/host_imports.tsv',
@@ -76,6 +77,21 @@ OWN_PICTURES = {'docs/drums-widescreen.png': '10291a02a1486564af320d59bae8744b08
 NOTES_OK = {'SITE-FACTS.md', 'STATE_CAPTURE.md', 'ISSUES.md'}
 
 
+def text_writes(src):
+    """lines of a script that write a text file without newline=; an empty file and a constant without a line end are the same everywhere"""
+    tree, fine, out = ast.parse(src), set(), []
+    for n in ast.walk(tree):
+        if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and isinstance(n.func.value, ast.Call):
+            a = n.args[0].value if n.args and isinstance(n.args[0], ast.Constant) else None
+            if n.func.attr == 'close' or n.func.attr == 'write' and isinstance(a, str) and '\n' not in a: fine.add(n.func.value)
+    for n in ast.walk(tree):
+        if not isinstance(n, ast.Call) or n in fine or any(k.arg == 'newline' for k in n.keywords): continue
+        name = n.func.id if isinstance(n.func, ast.Name) else n.func.attr if isinstance(n.func, ast.Attribute) else ''
+        modes = [a.value for a in n.args + [k.value for k in n.keywords if k.arg == 'mode'] if isinstance(a, ast.Constant) and isinstance(a.value, str) and re.fullmatch(r'[rwaxt+]*[wax+][rwaxt+]*', a.value)]
+        if name == 'write_text' or name in ('open', 'fdopen', 'NamedTemporaryFile') and modes: out.append(n.lineno)
+    return out
+
+
 def lint(outdir, files):
     found, names = collections.defaultdict(list), names_rule()
     there = {f for _, _, fs in os.walk(outdir) for f in fs} | NOTES_OK
@@ -89,6 +105,8 @@ def lint(outdir, files):
                     continue
                 found['binary'].append((rel, 0, 'not UTF-8 text and not an allowed asset type'))
             continue
+        if rel.endswith('.py') and not os.path.basename(rel).startswith('test_'):
+            lines = text.split('\n'); found['lineends'] += [(rel, n, lines[n - 1].strip()[:120]) for n in text_writes(text)]
         for n, line in enumerate(text.split('\n'), 1):
             for name, rx in list(RULES.items()) + [('names', names)]:
                 if name == 'locals' and any(fnmatch.fnmatch(rel, p) for p in ALLOW_LOCALS):
@@ -158,7 +176,7 @@ def main():
         shutil.copy2(os.path.join(ROOT, rel), dst)
     rows = ['%s  %s' % (hashlib.sha256(open(os.path.join(outdir, r), 'rb').read()).hexdigest(), r) for r in sorted(keep) if not r.startswith('docs/')]
     open(os.path.join(outdir, 'tree.sha256'), 'w', encoding='utf-8', newline='\n').write('\n'.join(rows) + '\n')
-    found = lint(outdir, keep)
+    found = {k: v for k, v in lint(outdir, keep).items() if v}
     print('exported %d files; not public: %d' % (len(keep), len(files) - len(keep)))
     print('lint: ' + (', '.join('%s %d' % (k, len(v)) for k, v in sorted(found.items())) or 'clean'))
     per_file = collections.Counter()

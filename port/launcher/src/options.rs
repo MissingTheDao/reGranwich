@@ -76,7 +76,7 @@ impl Options {
             }
             Topic::More(_) => v.extend(self.opts(t).into_iter().map(|o| self.opt_row(o))),
             Topic::Sound => for (n, (at, full)) in [("Music", MUSIC), ("Sound effects", EFFECTS)] { v.push(row(tr(n).into(), format!("{} %", (word(&self.pc, at).min(full) * 100 + full / 2) / full), Kind::Turn)); },
-            Topic::Language => for (n, l) in LANGUAGES { v.push(row(n.into(), if l == language(&self.paths) { CHOSEN } else { OPEN }.into(), Kind::Pick)); },
+            Topic::Language => for (n, l) in languages(&self.paths) { v.push(row(n.into(), if l == language(&self.paths) { CHOSEN } else { OPEN }.into(), Kind::Pick)); },
         }
         v
     }
@@ -88,7 +88,7 @@ impl Options {
                 let step = (word(&self.pc, at).min(full) * 20 + full / 2) / full; let step = if up { (step + 1).min(20) } else { step.saturating_sub(1) };
                 put(&mut self.pc, at, step * full / 20); self.keep_pc();
             }
-            Topic::Language => if let Some(&(_, l)) = LANGUAGES.get(row) {
+            Topic::Language => if let Some((_, l)) = languages(&self.paths).nth(row) {
                 let mut c = Cfg::load(&self.paths.cfg); c.set("language", &l.to_string()); let r = c.save(&self.paths.cfg); let f = self.paths.cfg.clone(); self.kept(r, f); text::set_language(l);
             },
             Topic::Video if row == 0 => { self.set.turn_look(up); self.keep_set(); }
@@ -121,7 +121,9 @@ impl Options {
     }
 }
 
-pub fn language(paths: &Paths) -> usize { Cfg::load(&paths.cfg).get("language").and_then(|l| l.parse().ok()).filter(|l| LANGUAGES.iter().any(|x| x.1 == *l)).unwrap_or(0) }
+pub fn language(paths: &Paths) -> usize { Cfg::load(&paths.cfg).get("language").and_then(|l| l.parse().ok()).filter(|l| languages(paths).any(|x| x.1 == *l)).unwrap_or(0) }
+/// the American disc speaks English, French and Spanish
+fn languages(paths: &Paths) -> impl Iterator<Item = (&'static str, usize)> { let all = paths.edition == regranwich_import::edition::Edition::Europe; LANGUAGES.into_iter().filter(move |l| all || matches!(l.1, 0 | 1 | 3)) }
 fn word(b: &[u8], at: usize) -> u32 { u32::from_le_bytes([b[at], b[at + 1], b[at + 2], b[at + 3]]) }
 fn put(b: &mut [u8], at: usize, v: u32) { b[at..at + 4].copy_from_slice(&v.to_le_bytes()); }
 /// the game writes some extended keys as 0x80 + n (DirectInput) and some as 0x100 + n; both mean the same

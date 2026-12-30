@@ -432,13 +432,15 @@ impl GlRender {
                 if self.filter_on { s.draw_tag = if hud_draw() { retro_gl11::state::HUD_DRAW } else { 0 }; }
                 s.blend_mode = if s.is_enabled(GL_TEXTURE_2D) { crate::ps1look::blend_mode(s.bound_texture()) } else { 0xff };   // PS1 blend modes
                 if s.is_enabled(GL_TEXTURE_2D) && crate::ps1look::leaves_no_depth(s.bound_texture()) { s.depth_mask(false); self.no_depth = true; }   // see-through depth
+                // a display picture ends at its edge: wrapped round, the filter drew a line of its first row under its last (the orange line under the bars)
+                s.clamp = s.is_enabled(GL_TEXTURE_2D) && crate::evenhud::own_size(s.bound_texture());
                 self.begin_mode = a(0); self.plain = false; crate::ps1look::plain_reset();
                 self.outer.clear(); self.widen = side > 0 && a(0) == 4 && crate::widescreen::end_credits(mem);
                 s.begin(a(0))
             }
             "glEnd" => { if self.widen { for t in self.outer.chunks_exact(3) { for (v, uv, q, c) in crate::widescreen::outer_strip([t[0], t[1], t[2]]).into_iter().flatten() {
                     s.color(c[0], c[1], c[2], c[3]); s.tex_coord4(uv[0], uv[1], 0.0, q); s.vertex(v[0], v[1], v[2]); } } }
-                s.end(); if std::mem::take(&mut self.plain) { plain_state(s, false); } if std::mem::take(&mut self.no_depth) { s.depth_mask(true); } s.nearest = false; if let Some(t) = self.glyph_saved.take() { s.bind_texture(t); } }
+                s.end(); if std::mem::take(&mut self.plain) { plain_state(s, false); } if std::mem::take(&mut self.no_depth) { s.depth_mask(true); } s.nearest = false; s.clamp = false; if let Some(t) = self.glyph_saved.take() { s.bind_texture(t); } }
             "glVertex3fv" => {
                 // hi-res HUD / menu art (hires.rs): a 2D screen insert's quad samples nearest
                 if !s.nearest && crate::hires::is_flat(a(0)) && crate::glyphs::tag_at(a(0)).is_none() { s.nearest = true; }
@@ -471,6 +473,7 @@ impl GlRender {
                 // REGRANWICH_DIAG_COLORS=<step>[,<step>] (diagnostic, brightness): the game's colours of the 3D vertices drawn
                 // in those steps, per bound texture (printed at the step's swap)
                 if v[2] != 0.0 && crate::ps1light::diag_on() { crate::ps1light::diag_note(s.bound_texture(), self.col); }
+                if crate::nearcut::on() { if let Some((uv, q)) = crate::nearcut::weight(self.uv, v[2]) { self.uv = (uv, q); s.tex_coord4(uv[0], uv[1], 0.0, q); } }
                 if crate::ps1look::draws_on() { let k = s.current_key(); crate::ps1look::draw(if k.textured { s.bound_texture() } else { 0 }, format!("blend {:x?} atest {:x?} depth {:x?} write {}", k.blend, k.alpha_test, k.depth_test, k.depth_write as u8), &v, self.col); }
                 // PS1 blend modes: a face without an image, see-through on the PS1 only: half and half, no depth, as its own draw
                 if crate::ps1look::on() && crate::ps1look::plain_now() != self.plain {
@@ -574,6 +577,7 @@ impl GlRender {
 
     /// The swap: the frame is drawn and read back only for a dump step (its first swap), else dropped.
     fn swap(&mut self, step: Option<u32>) {
+        let lines = self.internal().1 * self.factor.max(1); crate::evenhud::due(lines, |n, p| { self.hud_marked.remove(&n); if let Err(e) = self.r.tex_image(n, p.w, p.h, &p.px) { eprintln!("glrender: display picture {n} {}x{}: {e}", p.w, p.h); } });
         crate::glyphs::frame_done();
         // brightness: the PS1's byte / 128 modulate vs the PC's byte / 255: retro-gl11's
         // own colour scale on 3D vertices (z != 0), unclamped, the shader saturates after the texture modulate

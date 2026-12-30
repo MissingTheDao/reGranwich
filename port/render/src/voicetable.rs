@@ -33,9 +33,12 @@ pub fn sound(mem: &Mem, id: u32) -> Option<(u32, i32)> {
     let sample = mem.u16(s) as u32; if sample >= 0x80 { return None; }
     let buffers = mem.u32(0x5e14a0 + 4 * sample); if buffers == 0 { return None; }
     let set = mem.u8(mem.u32(0x639b30) + 0x97) as i32;
-    let level = (mem.u8(s + 4) as i32 * 100 / 0x7f) * (set * 100 >> 7) / 100;
+    let level = (mem.u8(s + 4) as i32 * 100 / 0x7f) * scale(set, crate::image::usa()) / 100;
     Some((mem.u32(buffers), if set == 0 { -10000 } else { ((mem.u8(e + 6) as i32 * level / 0x7f - 100) * 30).min(0) }))
 }
+
+/// the game's own setting as the program uses it: of 128 in the European one, as it is in the USA one
+fn scale(set: i32, usa: bool) -> i32 { if usa { set } else { set * 100 >> 7 } }
 
 fn count(flags: impl Iterator<Item = u16>) -> u32 { flags.filter(|f| f & 0x8000 != 0).count() as u32 }
 
@@ -45,6 +48,8 @@ pub fn summary() {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn the_setting_by_edition() { assert_eq!((super::scale(128, false), super::scale(64, false), super::scale(64, true), super::scale(0, true)), (100, 50, 64, 0)); }
     #[test]
     fn used_slots() { assert_eq!(super::count([0x8001, 0x8004, 0x0004, 0, 0x8000].into_iter()), 3); }
 }

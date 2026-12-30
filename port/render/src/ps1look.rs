@@ -137,6 +137,8 @@ fn prepare(mem: &Mem, n: u32, im: u32, rec: u32, px: u32) {
         None => { m.refused += 1; if m.refused <= 20 { eprintln!("ps1look: texture {n} {w}x{h}: kept as the PC has it"); } }
     } });
 }
+/// Is `v` what the game made for the texture record `rec`, with its pixels at `px`?
+pub fn same_as_the_game(mem: &Mem, v: &[u8], px: u32, rec: u32) -> bool { equal(mem, v, px, if mem.u8(rec + 9) == 0 { 3 } else { 4 }) }
 fn equal(mem: &Mem, v: &[u8], px: u32, ch: u32) -> bool { v.chunks_exact(4).enumerate().all(|(i, p)| (0..ch).all(|k| p[k as usize] == mem.u8(px + i as u32 * ch + k))) }
 
 pub fn check_on() -> bool { static O: std::sync::OnceLock<bool> = std::sync::OnceLock::new(); *O.get_or_init(|| std::env::var("REGRANWICH_DIAG_PS1LOOK").as_deref() == Ok("1")) }
@@ -213,7 +215,7 @@ pub fn on_entry(mem: &Mem, f: u32, args: &[u32]) {
     if total % 100 == 0 || what == "DIFFERENT" { eprintln!("ps1look: {total} uploads: no palette {}, not rebuilt {}, different {}, equal {} (see-through {})", c[0], c[1], c[2], c[3], c[4]); }
 }
 /// The image at the size of its upload, with the given palette or the game's own.
-fn rebuilt(mem: &Mem, im: u32, w: u32, h: u32, own: Option<&[[u8; 4]]>) -> Option<Vec<u8>> {
+pub fn rebuilt(mem: &Mem, im: u32, w: u32, h: u32, own: Option<&[[u8; 4]]>) -> Option<Vec<u8>> {
     let four = match mem.u32(im + 8) & 7 { 0 => true, 1 => false, _ => return None };
     let (iw, ih) = (mem.u32(im + 0x10) << if four { 2 } else { 1 }, mem.u32(im + 0x14)); if iw > 1024 || ih > 1024 { return None; }
     let (t, p, n) = (mem.u32(im + 0x30), mem.u32(im + 0x2c), mem.u32(im + 0x24).min(256)); if t == 0 || p == 0 { return None; }

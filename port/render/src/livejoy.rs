@@ -37,12 +37,18 @@ impl Latch {
 /// The host word the DirectInput init's refpatch reads (0x40ee50): non-zero = skip the original's NT joystick refusal.
 /// A zero word in the exe's .rdata padding (read-only, never in the state dumps): gates and oracles see 0.
 pub const GAMEPAD_WORD: u32 = 0x483ff4;
-/// B backs in menus (pad menu keys, Modern): with the option on and the pause menu state byte 0x4d24a4 open (low 5 bits
-/// non-zero), B sends F4 (the game's back) and not its own button; otherwise B stays the game's Circle.
-/// Returns (send F4, suppress B's own button).
-pub fn menu_back(on: bool, menu_state: u8, b: bool) -> (bool, bool) {
-    let back = on && b && menu_state & 0x1f != 0;
-    (back, back)
+/// The game's own pause (its main loop 0x4014c0): 0 = it plays, 1 = the pause menu is up, 2 = it goes on with the next step. Set on every page of the menu. Until 2026-12-29 the panels'
+/// byte 0x4d24a4 was read here, which the menu clears on some of its pages: B did nothing in the level tips and the last question before leaving. In the drum, dance and Viking sequence
+/// games and in races the level locks the pause menu, so this stays 0 and B is a button of the game like any other.
+pub const PAUSED: u32 = 0x4d24a9;
+pub fn menu_open(paused: u8) -> bool { paused != 0 }
+/// B backs in menus (pad menu keys, Modern): with the option on and the pause menu up (`menu_open`), B sends F4 (the game's
+/// back, which counts as Triangle) and not its own button; otherwise B stays the game's Circle.
+/// The press that closes the menu belongs to the menu until B is let go: `held` = what this returned second at the last poll (the game took
+/// the rest of that press for its Circle, 2026-12-28). Returns (send F4, suppress B's own button).
+pub fn menu_back(on: bool, paused: u8, b: bool, held: bool) -> (bool, bool) {
+    let back = on && b && menu_open(paused);
+    (back, back || (held && b))
 }
 /// DirectInput's code for an unplugged device (0x80040209).
 pub const DIERR_UNPLUGGED: u32 = 0x8004_0209;
@@ -259,12 +265,11 @@ mod tests {
 
     #[test]
     fn b_backs_only_in_menus() {
-        assert_eq!(menu_back(true, 0x00, true), (false, false), "in play B stays Circle");
-        assert_eq!(menu_back(true, 0x01, true), (true, true), "pause main menu");
-        assert_eq!(menu_back(true, 0xa3, true), (true, true), "a submenu (flag bits above)");
-        assert_eq!(menu_back(true, 0xa0, true), (false, false), "flag bits only = closed");
-        assert_eq!(menu_back(false, 0x03, true), (false, false), "option off (Original)");
-        assert_eq!(menu_back(true, 0x03, false), (false, false));
+        assert_eq!(menu_back(true, 0, true, false), (false, false), "in play, and where the level locks the pause menu, B stays Circle");
+        assert_eq!((menu_back(true, 1, true, false), menu_back(true, 2, true, false)), ((true, true), (true, true)), "paused, and the step in which it ends");
+        assert_eq!((menu_back(false, 1, true, false), menu_back(true, 1, false, false)), ((false, false), (false, false)), "option off (Original); B not pressed");
+        // the press that closed the menu: nothing more until B is let go, then B is the game's again
+        assert_eq!([menu_back(true, 0x00, true, true), menu_back(true, 0x00, false, true), menu_back(true, 0x00, true, false)], [(false, true), (false, false), (false, false)]);
     }
 
     #[test]

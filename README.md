@@ -21,7 +21,7 @@ Nothing from the game is downloaded, and nothing from the game is in this reposi
 
 ## What the whirlwind left standing
 
-- **Two looks:** **Original** is the game as it was. **Modern**, the choice at the first start, adds the improvements.
+- **Two looks:** **Original** is the game as it was, only without a freeze that ended it for good. **Modern**, the choice at the first start, adds the improvements.
   Nearly every one can be switched on its own: in the launcher, or in the pause menu under options, "more settings".
 - **Wide picture, in the shape of your screen up to 21:9:** more to see at the sides, nothing stretched, the panels in the corners where they belong.
 - **Smooth motion** at your monitor's frame rate. The game itself keeps its 30 steps a second, however fast Taz spins.
@@ -40,9 +40,9 @@ Something wrong? Please open an issue: <https://github.com/MissingTheDao/reGranw
 
 ## Before you spin
 
-- **The game:** the European PC re-release on CD (`bblit2.exe` 1.0.3.0; English, French, German, Spanish, Italian, Dutch),
-  as a disc, a disc image (`.cue`, `.bin`, `.iso`) or a folder with its files. Other editions are not supported; the
-  launcher says so when you try one.
+- **The game:** the PC version on CD, `bblit2.exe` 1.0.3.0: the European re-release (English, French, German, Spanish,
+  Italian, Dutch) or the American disc (English, French, Spanish), as a disc, a disc image (`.cue`, `.bin`, `.iso`) or a
+  folder with its files. Other editions are not supported; the launcher says so when you try one.
 - **The computer:** 64-bit Linux (glibc 2.31 or newer) or 64-bit Windows, and a graphics card with Vulkan.
 - **For the build,** once:
   - an internet connection: about 1.2 GB of downloads; the tools come from their official sites and are checked by their
@@ -62,10 +62,12 @@ Something wrong? Please open an issue: <https://github.com/MissingTheDao/reGranw
 
 ## Where he buried everything
 
-- **Windows:** in the folder `regranwich-data` beside the launcher. When the path of that folder has a space or a special
-  letter in it, the build works in `%LOCALAPPDATA%\reGranwich` or `C:\ProgramData\reGranwich`.
+- **Windows:** in the folder `regranwich-data` beside the launcher. When the path of that folder is long, or has a space
+  or a special letter in it, the build works in `%LOCALAPPDATA%\reGranwich` or `C:\ProgramData\reGranwich`.
 - **Linux:** in `~/.local/share/regranwich`, plus an entry in the app menu. An empty file `portable.txt` beside the AppImage
   keeps it in `regranwich-data` there instead, without the entry.
+- **With both discs:** the American version has its own files, game and saved games in the folder `usa` in there; the European one stays
+  where it was. Settings and keys are taken over once, saved games are not, because the levels differ.
 - Programs, `PATH` and the registry of your system are left alone.
 - **Cleaning up after the whirlwind:** the tools of the build take 4 to 5 GB and are used again by later updates. After the
   first build the launcher asks once whether to delete them; later it is under Setup, Game files, "Delete build files".

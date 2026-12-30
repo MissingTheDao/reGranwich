@@ -144,7 +144,7 @@ impl DInput {
                 if kind == KIND_JOYSTICK && crate::env_set!("REGRANWICH_DIAG_HOTPLUG") { eprintln!("hotplug: step {step:?} joystick read: {}", if self.live_reading.is_some() { "pad state" } else { "unplugged" }); }
                 // the first menu waits for a button of the joystick (0x41b1f0) and looks at its messages only after a read that worked: without a pad it
                 // never came back, and the window could not be closed. After a few reads in a row it gets a pad at rest, so that "back" works.
-                if kind == KIND_JOYSTICK && crate::livejoy::unplugged(self.live_joy.is_some(), self.live_reading.is_some()) { self.waiting += 1; if self.waiting <= PATIENCE { return crate::livejoy::DIERR_UNPLUGGED; } }
+                if kind == KIND_JOYSTICK && crate::livejoy::unplugged(self.live_joy.is_some(), self.live_reading.is_some()) { self.waiting += 1; if self.waiting <= PATIENCE { crate::playrec::given(true, None); return crate::livejoy::DIERR_UNPLUGGED; } }
                 if kind == KIND_JOYSTICK && self.live_joy.is_none() && self.pad.as_ref().is_some_and(|p| p.joystick_unplugged(step)) { return crate::livejoy::DIERR_UNPLUGGED; }
                 let mut out = vec![0u8; cb as usize];
                 if let (KIND_KEYBOARD, Some(k)) = (kind, self.live_keys.as_ref()) {
@@ -165,6 +165,7 @@ impl DInput {
                         _ => {}
                     }
                 }
+                if kind != KIND_MOUSE { crate::playrec::given(kind == KIND_JOYSTICK, Some(&out)); }
                 mem.write_bytes(data, &out);
                 DI_OK
             }

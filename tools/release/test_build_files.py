@@ -19,6 +19,46 @@ def readonly_tree(root):
 
 class T(unittest.TestCase):
 
+    def test_two_editions_take_turns(self):
+        # the generated code of the edition built before comes back complete and newer than the other one's, or cargo would not compile it again
+        import hashlib
+        with tempfile.TemporaryDirectory() as t, unittest.mock.patch.object(build_game, 'ROOT', t):
+            tree = os.path.join(t, *build_game.GEN); os.makedirs(tree); os.makedirs(os.path.join(t, 'tools', 'game')); mod = os.path.join(tree, 'mod.rs')
+            with open(os.path.join(t, 'tools', 'game', 'editions.tsv'), 'w') as f: f.write('eu\tE\tx\tbuilt\nusa\tU\tx\tbuilt\n')
+            b = build_game.Build.__new__(build_game.Build); b.cache = os.path.join(t, 'cache'); os.mkdir(b.cache)
+            def made(exe, text):
+                b.exe_sha = exe
+                with open(mod, 'w') as f: f.write(text)
+                with open(b.manifest(), 'w') as f: f.write(hashlib.sha256(text.encode()).hexdigest() + '  mod.rs\n')
+                b.keep_gen(b.manifest())
+            made('E', 'europe'); made('U', 'america')
+            self.assertTrue(b.manifest().endswith('gen.usa.sha256'))
+            old = time.time() - 1000
+            for d in ('gen-eu', 'gen-usa'): os.utime(os.path.join(b.cache, d, 'mod.rs'), (old, old))
+            b.bring_gen(b.manifest())   # it is there: nothing is touched
+            b.exe_sha = 'E'; os.utime(mod, (old + 500, old + 500)); b.bring_gen(b.manifest())
+            with open(mod) as f: self.assertEqual(f.read(), 'europe')
+            self.assertGreater(os.path.getmtime(mod), old + 900)
+            with open(os.path.join(b.cache, 'gen-eu', 'mod.rs'), 'w') as f: f.write('damaged')   # a damaged copy is not taken
+            b.exe_sha = 'U'; b.bring_gen(b.manifest()); b.exe_sha = 'E'; b.bring_gen(b.manifest())
+            with open(mod) as f: self.assertEqual(f.read(), 'america')
+
+    def check_ends(self, export_public, root, rel):
+        with open(os.path.join(root, rel), encoding='utf-8') as f: self.assertEqual((rel, export_public.text_writes(f.read())), (rel, []))
+
+    def test_scripts_say_how_lines_end(self):
+        """a text file written without newline= has other line ends on Windows, and the generated code is then not the tested one"""
+        try: import export_public
+        except ImportError: self.skipTest('only in the development tree')
+        bad = ["f = open(p, 'w'); f.write(s)", "open(os.path.join(a, 'b'), 'w').write(s)", "open(p, mode='a')", "p.write_text(s)", "open(p, 'w', encoding='utf-8').write('a\\n')"]
+        good = ["open(p, 'w', newline='\\n')", "open(p, 'wb')", "open(p)", "open(p, 'r', encoding='utf-8')", "open(p, 'w').close()", "open(p, 'w').write('x')", "os.open(p, os.O_RDONLY)"]
+        self.assertEqual([export_public.text_writes(x) for x in bad], [[1]] * len(bad)); self.assertEqual([export_public.text_writes(x) for x in good], [[]] * len(good))
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        for d in ('tools/game', 'tools/release', 'tools/decompile'):
+            for f in os.listdir(os.path.join(root, d)):
+                rel = d + '/' + f
+                if f.endswith('.py') and not f.startswith('test_') and export_public.public(rel): self.check_ends(export_public, root, rel)
+
     @unittest.skipUnless(shutil.which('curl'), 'no curl')
     def test_downloads_refuse_plain_http(self):
         # curl with the download flags refuses an http URL (exit 1: unsupported protocol) before any connection
@@ -485,6 +525,27 @@ class T(unittest.TestCase):
         self.assertIn('exit 1', fail('error: component missing', 'rust'))   # the first try's message in the same log does not count
         self.assertIn('check the internet connection', fail('curl: (6) Could not resolve host: index.crates.io', 'cargo'))
         self.assertIn('exit 1', fail('error[E0425]: cannot find value', 'cargo'))
+
+    def test_unpacking_leaves_out_what_the_build_does_not_need(self):
+        import zipfile
+        b = build_game.Build.__new__(build_game.Build)
+        b.cache, b.own = self.t, {}
+        b.tools = {'ghidra': {'url': 'https://example.invalid/g.zip', 'unpack': 'zip', 'leave_out': ['Ghidra/Debug/', 'docs/']}}
+        os.makedirs(os.path.join(self.t, 'downloads'))
+        with zipfile.ZipFile(os.path.join(self.t, 'downloads', 'g.zip'), 'w') as z:
+            for n in ('g/Ghidra/Debug/x/long', 'g/Ghidra/Features/a', 'g/docs/b', 'g/support/docs/c'): z.writestr(n, n)
+        with contextlib.redirect_stdout(io.StringIO()): b.unpack()
+        r = b.root('ghidra')
+        self.assertEqual(sorted(os.path.relpath(os.path.join(d, f), r) for d, _, fs in os.walk(r) for f in fs), ['Ghidra/Features/a', 'support/docs/c'])
+        self.assertTrue(b.unpacked('ghidra', b.tools['ghidra']))
+
+    def test_long_folders_on_windows(self):
+        self.assertEqual(build_game.verbatim('C:\\a\\b', True), '\\\\?\\C:\\a\\b')
+        self.assertEqual(build_game.verbatim('\\\\nas\\x', True), '\\\\?\\UNC\\nas\\x')
+        self.assertEqual(build_game.verbatim('\\\\?\\C:\\a', True), '\\\\?\\C:\\a')
+        self.assertEqual(build_game.verbatim('/a/b', False), '/a/b')
+        with open(os.path.join(os.path.dirname(build_game.__file__), '..', '..', 'port', 'launcher', 'src', 'build.rs'), encoding='utf-8') as f:
+            self.assertEqual(build_game.MAX_CACHE, 258 - int(re.search(r'BUILD_INNER: usize = (\d+);', f.read())[1]))   # the launcher has the same limit
 
     def test_unpacks_tar_xz(self):
         import tarfile

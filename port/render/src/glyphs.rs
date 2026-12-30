@@ -416,6 +416,40 @@ mod tests {
         let gc = "0300,Nintendo GameCube Controller,a:b0,x:b2,dpdown:b6,dpleft:b4,dpright:b5,dpup:b7,lefttrigger:a4,rightshoulder:b9,righttrigger:a5,start:b8,b:b1,y:b3,";
         assert_eq!((missing_in(gc), missing_in(&format!("{gc}leftshoulder:b6,")), missing_in("")), (1 << 4, 0, 0));
     }
+    /// The button a prompt shows is the button that counts: every button and every kind of pad, both players, in play, in a level that has locked the
+    /// pause menu (the sequence games: 0x10) and with a page of the menu up, where only B changes (it goes back, as the F4 prompts say).
+    #[test]
+    fn the_button_shown_is_the_button_that_counts() {
+        use crate::livejoy::{menu_back, LiveJoy, Reading, DIPROP_RANGE};
+        const BITS: [u16; 12] = [0x40, 0x80, 0x20, 0x04, 0x08, 0x10, 0x01, 0x02, 0x100, 0x800, 0, 0];
+        // the slot of an action (0x466d50) and the bit of the record that the levels' scripts ask for
+        const WANT: [u8; 8] = [0x80, 0x20, 0x10, 0x40, 0x04, 0x01, 0x08, 0x02];
+        let mut m = Mem::default(); for p in [0x1000u32, 0x488000, 0x4cf000, 0x4d2000, 0x4d5000, 0x639000] { m.push_region(p, a2m_gen_runtime::pages::Pages::zeroed(0x1000)); }
+        m.set_u32(0x639b30, 0x1800); for k in 0..16 { m.set_u8(0x4cf118 + k, k as u8); }
+        for k in 0..12 { m.set_u8(0x639b80 + k, k as u8); m.set_u16(0x488704 + 2 * k, BITS[k as usize]); }
+        for (k, &(a, ..)) in SLOTS.iter().enumerate() { m.set_u32(a, 0x10 + k as u32); m.set_u32(a + PLAYER2, 0x70 + k as u32); }
+        let mut joy = LiveJoy::new(); for o in [0, 4] { joy.set_property(DIPROP_RANGE, o, 1, -127, 128); }
+        let map = std::array::from_fn(|i| i as u8);
+        for two in [false, true] {
+            m.set_u8(0x18a4, if two { 0x10 } else { 0 });
+            for (n, &want) in WANT.iter().enumerate() { for row in [0u8, 0x32] {
+                let (player, scan) = scan_for(&m, n as u8 + row).unwrap(); assert_eq!(player, (two && row != 0) as usize);
+                // keyboard: the key named sets the bit asked for, for that player
+                let own = PLAYER2 * player as u32; assert_eq!(SLOTS.iter().find(|s| m.u32(s.0 + own) == scan).map(|s| (s.1, s.2)), Some((3, want)));
+                // pad: the control shown, pressed
+                let control = glyph_for_scan(&m, player, scan).unwrap();
+                let mut r = Reading::default(); match control { 0..=3 => r.buttons[control] = true, 4 | 5 => r.buttons[control + 5] = true, 6 | 7 => r.axes[control - 2] = i16::MAX, _ => panic!("{control}") }
+                for set in SETS { assert!(icons().by_name.contains_key(format!("{set}_{}", NAMES[control]).as_str())); }
+                for menu in [0u8, 1, 2] {
+                    // as native.rs does it for player 1: B may go to the game as F4, which the keyboard's reader takes for Triangle
+                    let (back, hide) = menu_back(true, menu, r.buttons[1], false); let mut g = r; if hide { g.buttons[1] = false; }
+                    let mut got = !crate::pad2::record(&joy.state(Some(&g)), &map, &BITS)[3]; if back { got |= 0x10; }
+                    let expect = if control == 1 && menu != 0 { 0x10 } else { want };
+                    assert_eq!(got, expect, "action {n:#x} row {row:#x}, menu {menu:#x}: shown {}, counted {got:#x}", NAMES[control]);
+                }
+            } }
+        }
+    }
     #[test]
     fn placed_on_font_pixels() {
         // a 16 x 16 cell over 32 x 64 units: a pixel is 2 x 4; an icon 19 wide

@@ -23,11 +23,54 @@ pub fn build_root(paths: &Paths) -> PathBuf {
     { build_root_for(&paths.root, cfg!(windows), &plain_user_base()) }
 }
 
+/// Windows opens no path of 260 characters or more (without a setting only an administrator changes), and the build's CMake, make and Java know no way around it.
+/// The longest path the build makes below its cache folder: 154 (Ghidra's compiled scripts), 145 (CMake's objects of SDL); the parts of Ghidra with longer names
+/// are not unpacked (tools/release/build_game.py), and cargo opens its own long ones itself
+pub const BUILD_INNER: usize = 160;
+/// the longest cache folder that leaves room for it; build_game.py MAX_CACHE is the same
+pub const MAX_CACHE: usize = 259 - 1 - BUILD_INNER;
+/// the longest data folder that can hold the build itself. 0.1.0 could not unpack Ghidra below a longer one, so every finished build stays where it is
+const MAX_BUILD_ROOT: usize = MAX_CACHE - "\\build-cache".len();
+
+/// at the launcher's start: what 0.1.0 left in the data folder (a build that stopped at a path too long, the original program and the downloads included) moves to
+/// the folder the build works in now, when that is a mere renaming
+pub fn move_old_cache(paths: &Paths) { if cfg!(windows) { rename_cache(&paths.root.join("build-cache"), &cache_dir(paths)); } }
+fn rename_cache(old: &Path, new: &Path) {
+    if old == new || !old.is_dir() || new.exists() { return; }
+    if let Some(d) = new.parent() { let _ = fs::create_dir_all(d); }
+    if fs::rename(old, new).is_ok() {
+        // cargo's and CMake's files name the old place
+        let _ = fs::remove_dir_all(new.join("target"));
+        eprintln!("[launcher] build files moved: {} -> {}", old.display(), new.display());
+    }
+}
+/// before a build: its folder is short enough, and the finished and partial downloads of an old folder that could not be renamed (another drive) are taken over. The
+/// old one holds only what the build made or downloaded; it goes when nothing of it is needed any more
+fn prepare_cache(paths: &Paths) -> Result<(), String> {
+    if !cfg!(windows) { return Ok(()); }
+    let cache = cache_dir(paths); let n = crate::setup::path_len(&cache);
+    if n > MAX_CACHE { return Err(format!("The folder for the build files has a path that is too long for Windows ({n} characters, at most {MAX_CACHE} work): {}. Move reGranwich to a shorter place, for example {PLAIN_EXAMPLE}, and start it again.", cache.display())); }
+    take_downloads(&paths.root.join("build-cache"), &cache); Ok(())
+}
+fn take_downloads(old: &Path, new: &Path) {
+    if old == new || !old.is_dir() { return; }
+    let (from, to) = (old.join("downloads"), new.join("downloads"));
+    let mut all = fs::create_dir_all(&to).is_ok();
+    for e in fs::read_dir(&from).into_iter().flatten().flatten().filter(|e| e.path().is_file()) {
+        let (a, b) = (e.path(), to.join(e.file_name()));
+        if b.exists() { continue; }
+        let tmp = to.join(format!("{}.moving", e.file_name().to_string_lossy()));
+        all &= fs::rename(&a, &b).is_ok() || (fs::copy(&a, &tmp).is_ok() && fs::rename(&tmp, &b).is_ok());
+    }
+    if all { let _ = fs::remove_dir_all(old); }
+    eprintln!("[launcher] downloads taken over: {} -> {} ({})", from.display(), to.display(), if all { "all" } else { "not all" });
+}
+
 /// the example folder of the messages that ask for a plain data folder
 pub const PLAIN_EXAMPLE: &str = if cfg!(windows) { "C:\\Games\\reGranwich" } else { "~/Games/reGranwich" };
 
 /// the built game (regranwich-game) and build-id.txt
-pub fn game_dir(paths: &Paths) -> PathBuf { paths.root.join("game") }
+pub fn game_dir(paths: &Paths) -> PathBuf { paths.own.join("game") }
 
 /// the game program's file name in `game_dir`
 pub const GAME: &str = if cfg!(windows) { "regranwich-game.exe" } else { "regranwich-game" };
@@ -230,6 +273,7 @@ pub fn delete_files(paths: &Paths) -> Result<(), String> {
 pub fn run_build(paths: &Paths, delete_cache: bool, p: Shared, child: Arc<Mutex<Option<Child>>>) {
     let r = (|| -> Result<(), String> {
         let tree = source_tree().ok_or("The game's source files are missing next to the launcher.")?;
+        prepare_cache(paths)?;
         // the build folder (outside the data folder for a path the build tools cannot use) must be creatable; one under
         // the shared /var/tmp must be our own (check_shared_build_root)
         #[cfg(unix)]
@@ -507,25 +551,28 @@ pub fn plain_build_path(path: &str) -> bool {
 }
 
 /// the folder the build files (cache, tools, the source copy, logs) go under: `root` itself unless on Windows its path is
-/// not plain (plain_build_path), then `<base>\reGranwich\build-<8 hex of the sha256 of the lower-cased path>`, base =
+/// not plain (plain_build_path) or too long (MAX_BUILD_ROOT), then `<base>\reGranwich\build-<8 hex of the sha256 of the lower-cased path>`, base =
 /// plain_user_base
 /// (8.3 short names are turned back into long ones by the bat / Java, and Ghidra's log4j fails on "Bob’s")
 #[cfg_attr(unix, allow(dead_code))]   // Windows only (unix: build_root_unix)
 pub fn build_root_for(root: &std::path::Path, windows: bool, base: &str) -> std::path::PathBuf {
     let text = root.to_string_lossy();
-    if !windows || (root.to_str().is_some() && plain_build_path(&text)) { return root.to_path_buf(); }
+    if !windows || (root.to_str().is_some() && plain_build_path(&text) && text.len() <= MAX_BUILD_ROOT) { return root.to_path_buf(); }
     let mut h = regranwich_import::sha256::Sha256::new();
     h.update(text.to_lowercase().as_bytes());
     // nothing directly under C:\: under a plain per-user folder (plain_user_base)
     std::path::PathBuf::from(format!("{base}\\reGranwich\\build-{}", &regranwich_import::sha256::hex(&h.finish())[..8]))
 }
 
+/// room for \reGranwich\build-<8 hex>\build-cache behind it
+const MAX_USER_BASE: usize = MAX_CACHE - "\\reGranwich\\build-01234567\\build-cache".len();
+
 /// Windows: the plain folder the build fallbacks go under: %LOCALAPPDATA% when its path is plain (plain_build_path), else %ProgramData% (a user name with a space or
 /// non-ASCII letters; 8.3 short forms are no way out: the bat / Java / cargo turned them back into long ones);
 /// never a drive's root
 #[cfg_attr(unix, allow(dead_code))]   // Windows only
 pub fn plain_user_base() -> String {
-    let plain = |k: &str| env::var(k).ok().filter(|p| plain_build_path(p) && p.trim_end_matches(['\\', '/']).len() > 3);
+    let plain = |k: &str| env::var(k).ok().filter(|p| plain_build_path(p) && (4..=MAX_USER_BASE).contains(&p.trim_end_matches(['\\', '/']).len()));
     plain("LOCALAPPDATA").or_else(|| plain("ProgramData")).unwrap_or_else(|| "C:\\ProgramData".into())
 }
 
@@ -704,6 +751,41 @@ mod build_root_tests {
                   "/home/u/.local/share/regranwich", "C:\\a\\\\b", "", "\\\\ser\u{2019}ver\\share"] {
             assert!(!plain_build_path(p), "{p}");
         }
+    }
+
+    /// an update of an installation that stopped half way: its files move to the new build folder, or, when that exists already, its downloads do
+    #[test]
+    fn an_old_cache_is_taken_over() {
+        let t = env::temp_dir().join(format!("rg-adopt-{}", std::process::id())); let _ = fs::remove_dir_all(&t);
+        let (old, new) = (t.join("data/build-cache"), t.join("base/build-1/build-cache"));
+        let fill = || for (f, c) in [("downloads/g.zip", "whole"), ("downloads/j.zip.part", "pa"), ("target/release/x", "x"), ("original/bblit2.exe", "exe")] {
+            fs::create_dir_all(old.join(f).parent().unwrap()).unwrap(); fs::write(old.join(f), c).unwrap();
+        };
+        let read = |f: &str| fs::read_to_string(new.join(f)).unwrap_or_default();
+        fill(); rename_cache(&old, &new); assert!(!old.exists() && !new.join("target").exists());
+        assert_eq!((read("downloads/g.zip"), read("downloads/j.zip.part"), read("original/bblit2.exe")), ("whole".into(), "pa".into(), "exe".into()));
+        // the new folder is there already, with one of the files
+        fill(); fs::write(new.join("downloads/g.zip"), "newer").unwrap(); fs::remove_file(new.join("downloads/j.zip.part")).unwrap();
+        rename_cache(&old, &new); assert!(old.exists(), "nothing is written over"); take_downloads(&old, &new); assert!(!old.exists());
+        assert_eq!((read("downloads/g.zip"), read("downloads/j.zip.part")), ("newer".into(), "pa".into()));
+        // nothing old, or the same folder: untouched
+        for o in [&old, &new] { rename_cache(o, &new); take_downloads(o, &new); }
+        assert_eq!(read("downloads/g.zip"), "newer"); fs::remove_dir_all(&t).unwrap();
+    }
+
+    /// Windows' limit of 259 characters
+    #[test]
+    fn long_folders() {
+        for user in ["m", "abcdefghijkl", "abcdefghijklmnopqrst"] {
+            let base = format!("C:\\Users\\{user}\\AppData\\Local");
+            let r = build_root_for(Path::new(&format!("C:\\Users\\{user}\\Downloads\\regranwich-0.2.0-windows-x64\\reGranwich\\regranwich-data")), true, &base);
+            let longest = crate::setup::path_len(&r) + "\\build-cache\\".len() + BUILD_INNER; assert!(longest <= 259, "{user}: {longest}");
+            if user.len() > 11 { assert!(r.starts_with(&base) || r.to_string_lossy().starts_with(&base), "{r:?}"); }
+        }
+        // the longest folder in which 0.1.0 could unpack Ghidra (its longest name: 160 below the cache) keeps its finished build
+        let old = format!("C:\\{}", "x".repeat(259 - 160 - "\\build-cache\\".len() - 3));
+        assert_eq!(build_root_for(Path::new(&old), true, "C:"), Path::new(&old));
+        assert_ne!(build_root_for(Path::new(&format!("{old}x")), true, "C:"), Path::new(&format!("{old}x")));
     }
 
     #[test]

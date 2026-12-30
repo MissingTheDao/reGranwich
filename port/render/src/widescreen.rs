@@ -382,7 +382,7 @@ fn hud_shift(mem: &mut Mem) {
     }
 }
 
-/// The setting: `REGRANWICH_WIDESCREEN` = on | off overrides the preset; 16:9 and 21:9 (tests) are on in that shape whatever the screen; else `REGRANWICH_PRESET` = modern -> on,
+/// The setting: `REGRANWICH_WIDESCREEN` = on | off overrides the preset; 16:9, 16:10 and 21:9 (tests) are on in that shape whatever the screen; else `REGRANWICH_PRESET` = modern -> on,
 /// original (default) -> off. Returns (on, preset name for the header).
 pub fn from_env(widescreen: Option<&str>, preset: Option<&str>) -> Result<(bool, String), String> {
     let p = preset.unwrap_or("original").to_ascii_lowercase();
@@ -396,7 +396,7 @@ pub fn from_env(widescreen: Option<&str>, preset: Option<&str>) -> Result<(bool,
 }
 
 /// shapes a test can ask for
-const SHAPES: [(&str, (u32, u32)); 2] = [("16:9", HD), ("21:9", ULTRA)];
+const SHAPES: [(&str, (u32, u32)); 3] = [("16:9", HD), ("16:10", (16, 10)), ("21:9", ULTRA)];
 /// The shape for the setting on a screen of this size.
 pub fn shape_for(v: Option<&str>, screen: Option<(u32, u32)>) -> (u32, u32) { SHAPES.iter().find(|s| Some(s.0) == v).map_or_else(|| screen_shape(screen), |s| s.1) }
 
@@ -506,6 +506,75 @@ fn widen_fixed(mem: &mut Mem) {
     set_actor_cone(mem);
 }
 
+/// The camera in the last step (step, eye, direction), and what the limits were before a fast turn.
+static LOOKED: std::sync::Mutex<Option<(u32, [f64; 3], [f64; 3])>> = std::sync::Mutex::new(None);
+static TURN_SAVED: std::sync::Mutex<Vec<(u32, u32)>> = std::sync::Mutex::new(Vec::new());
+/// The widest turn between two steps that is still a movement (cuthint.rs calls more than about this a cut).
+const TURN_MAX: f64 = 0.62;
+/// Where a limit `half` pixels from the middle has to lie so that the view `turn` radians away still has its picture filled.
+fn turned_limit(half: f64, focal: f64, turn: f64) -> i32 {
+    if !(focal > 1.0) || turn > TURN_MAX { return 0; }
+    // three tenths more: at the picture's corners a turn reaches further than on its middle line, and the camera also moves (a tenth left up to 3 of 640 pixels empty
+    // in AZR01's opening flight, three tenths none)
+    (focal * ((half / focal).atan() + turn * 1.3).min(1.4).tan()).ceil() as i32
+}
+type V3 = [f64; 3];
+fn dot(a: V3, b: V3) -> f64 { a[0] * b[0] + a[1] * b[1] + a[2] * b[2] }
+fn unit(a: V3) -> Option<V3> { let l = dot(a, a).sqrt(); (l > 1e-6).then(|| a.map(|x| x / l)) }
+/// the axes of a view that looks along `d` and stands upright: to the side, up, ahead
+fn axes(d: V3) -> Option<[V3; 3]> {
+    let d = unit(d)?; let s = unit([d[2], 0.0, -d[0]])?;
+    Some([s, [d[1] * s[2] - d[2] * s[1], d[2] * s[0] - d[0] * s[2], d[0] * s[1] - d[1] * s[0]], d])
+}
+/// nothing of the scenery is nearer to the eye than about this
+const NEAREST: f64 = 500.0;
+/// a move of the eye up to this in a step is covered by the usual limits (running, the camera behind it: 30 to 180)
+const USUAL_MOVE: f64 = 200.0;
+/// How far from the middle, in pixels, the last view's picture reaches in this one: its four corners, far away and `NEAREST` ahead, seen from here. A camera that
+/// looks steeply down turns its picture round, one that jumps ahead has beside it what was in front. (0, 0): a cut, by cuthint.rs's backstop.
+fn left_behind(half: [f64; 2], focal: f64, (e0, d0): (V3, V3), (e1, d1): (V3, V3)) -> [i32; 2] {
+    let (Some(a), Some(b)) = (axes(d0), axes(d1)) else { return [0, 0] };
+    if !(focal > 1.0) || (0..9).any(|i| (a[i / 3][i % 3] - b[i / 3][i % 3]).abs() > 0.6) { return [0, 0]; }
+    let mv: V3 = std::array::from_fn(|i| e0[i] - e1[i]); let l = dot(mv, mv).sqrt(); let mv = mv.map(|x| x * (1.0 - USUAL_MOVE / l.max(USUAL_MOVE)) / NEAREST);
+    let mut r = [0.0f64; 2];
+    for c in 0..8 {
+        let s = |bit: u32| if c >> bit & 1 == 0 { 1.0 } else { -1.0 };
+        let p: V3 = std::array::from_fn(|i| a[2][i] + s(0) * half[0] / focal * a[0][i] + s(1) * half[1] / focal * a[1][i] + if c < 4 { 0.0 } else { mv[i] });
+        let z = dot(p, b[2]); for k in 0..2 { r[k] = r[k].max(if z > 0.0 { (dot(p, b[k]).abs() / z).min(WIDEST) } else { WIDEST }); }
+    }
+    r.map(|x| (focal * x).ceil() as i32)
+}
+/// tan 1.4
+const WIDEST: f64 = 5.798;
+/// The world view is built. The pictures between two steps look from between the two views, and in the opening flights of the races the camera turns by more
+/// in a step than LEAD_PX covers: the edge it turns away from was empty for some pictures (AZR01, 2026-12-28). For such a step the limits go out as far as its
+/// turn needs; the next step starts with the usual ones (`turn_end`), so nothing of it stays in the game's memory.
+pub fn turn_begin(mem: &mut Mem, step: u32, eye: [i32; 3], tgt: [i32; 3]) {
+    if !crate::hfrblend::blend_on() { return; }
+    let d: [f64; 3] = std::array::from_fn(|i| tgt[i] as f64 - eye[i] as f64);
+    let (side, up) = (d[0].atan2(d[2]), d[1].atan2(d[0].hypot(d[2])));
+    let eye = eye.map(f64::from); let last = LOOKED.lock().unwrap().replace((step, eye, d));
+    let Some((_, e0, d0)) = last.filter(|l| l.0.wrapping_add(1) == step) else { return };
+    let (s0, u0) = (d0[0].atan2(d0[2]), d0[1].atan2(d0[0].hypot(d0[2])));
+    let turn = |a: f64, b: f64| { let d = (a - b).abs(); d.min(std::f64::consts::TAU - d) };
+    let (halves, f, word) = (mem.u32(0x639a88), mem.f32(0x639a74) as f64, mem.u32(0x639a84));
+    let half = if enabled() { View::of_word(word).wide } else { word as u16 as u32 } as f64 / 2.0;
+    let (cx, cy) = ((halves & 0xffff) as i32, (halves >> 16) as i32);
+    let high = (word >> 16) as f64 / 2.0; let [bx, by] = left_behind([half, high], f, (e0, d0), (eye, d));
+    let (x, y) = (turned_limit(half, f, turn(side, s0)).max(bx), turned_limit(high, f, turn(up, u0)).max(by));
+    let mut saved = TURN_SAVED.lock().unwrap();
+    if !saved.is_empty() || (x <= cx && y <= cy) || cx == 0 || cy == 0 { return; }
+    let (x, y) = (x.max(cx), y.max(cy));
+    let mut w = |a: u32, v: u32| { saved.push((a, mem.u32(a))); mem.set_u32(a, v); };
+    w(0x639a88, (y as u32) << 16 | x as u32);
+    w(0x63bc10, -x as u32); w(0x63bb4c, (x - 1) as u32); w(0x63bc14, (-x as f32).to_bits()); w(0x63bb50, ((x - 1) as f32).to_bits());
+    w(0x639ad8, (-x as f32).to_bits()); w(0x639adc, ((x - 1) as f32).to_bits());
+    w(0x63bc24, y as u32); w(0x63bb48, (1 - y) as u32); w(0x63bc20, ((1 - y) as f32).to_bits()); w(0x63bc1c, (y as f32).to_bits());
+    w(0x639ae0, ((1 - y) as f32).to_bits()); w(0x639ae4, (y as f32).to_bits());
+}
+/// A step begins: the usual limits again.
+pub fn turn_end(mem: &mut Mem) { for (a, v) in std::mem::take(&mut *TURN_SAVED.lock().unwrap()).into_iter().rev() { mem.set_u32(a, v); } }
+
 /// The actor-cone words (0 unless its toggle is on), at the screen setup and at each level load (the focal 0x639a74 is
 /// set by then; derived from the live aspect at level load): tans = the stored half width (0x639a84 low) and
 /// the wide half width (0x639a88 low, set by the screen setup) over the focal; a focal not yet set leaves them 0.
@@ -545,6 +614,29 @@ mod tests {
     }
     use super::*;
     #[test]
+    fn a_fast_turn_moves_the_limits_out() {
+        // no turn: the picture's own edge; a wider turn, a wider limit; a cut: none
+        assert_eq!(turned_limit(341.0, 512.0, 0.0), 341);
+        let (a, b) = (turned_limit(341.0, 512.0, 0.05), turned_limit(341.0, 512.0, 0.2)); assert!(341 < a && a < 441 && b > 441, "{a} {b}");
+        assert_eq!((turned_limit(341.0, 512.0, 1.0), turned_limit(341.0, 0.0, 0.1)), (0, 0));
+        // a point at the old view's edge is inside the limits after the turn
+        let (f, turn) = (512.0f64, 0.2f64); let edge = (341.0 / f).atan() + turn; assert!(f * edge.tan() < b as f64);
+    }
+    #[test]
+    fn what_the_last_view_leaves_behind() {
+        let h = [427.0, 240.0]; let (o, z) = ([0.0; 3], [0.0, 0.0, 1000.0]); let see = |e1, d1| left_behind(h, 512.0, (o, z), (e1, d1));
+        assert_eq!(see(o, z), [427, 240]);
+        assert_eq!(see([0.0, 0.0, 180.0], z), [427, 240], "a run");
+        // ahead by 450: a corner at 500 is only half as far away now
+        assert_eq!(see([0.0, 0.0, 450.0], z), [854, 480]);
+        // to the side by 0.2: the edge goes further out than by the angle on the middle line alone
+        let s = see(o, [0.2f64.sin() * 1e3, 0.0, 0.2f64.cos() * 1e3]); let line = 512.0 * ((427.0f64 / 512.0).atan() + 0.2).tan(); assert!(s[0] as f64 >= line && s[0] < 700 && s[1] > 240, "{s:?} {line}");
+        assert_eq!(see(o, [1000.0, 0.0, 200.0]), [0, 0], "a cut");
+        // steeply down and round by half a radian: the picture turns about its middle, the angles alone (0.5 to the side) would say something else
+        let down = |a: f64| [a.sin() * 200.0, 1000.0, a.cos() * 200.0]; let t = left_behind(h, 512.0, (o, down(0.0)), (o, down(0.5))); assert!(t[0] < 700 && t[1] > 340 && t[1] < 600, "{t:?}");
+        assert_eq!(left_behind(h, 0.0, (o, z), (o, z)), [0, 0]);
+    }
+    #[test]
     fn margin_rule() {
         // smooth frames need the wider limits, in 4:3 too; the lead is a widescreen option, and the original's path never gets them
         assert!(margin(true, false, true) && margin(true, true, false) && margin(false, false, true));
@@ -574,6 +666,7 @@ mod tests {
         let v = View::of_word(480 << 16 | 640);
         assert_eq!((v, v.word(), v.extra(), v.shift()), (View { w: 640, h: 480, wide: 854 }, 480 << 16 | 854, 107.0, 107));
         assert_eq!(View::new(1000, 480).extra(), 0.0);
+        assert_eq!((from_env(Some("16:10"), None), width(480, shape_for(Some("16:10"), None))), (Ok((true, "original".into())), 768));
         // 21:9: the same rules, only wider
         assert_eq!([240, 480, 600, 768].map(|h| width(h, ULTRA)), [574, 1146, 1434, 1834]); let u = View::at(640, 480, ULTRA);
         assert_eq!((u.word(), u.extra(), u.shift()), (480 << 16 | 1146, 253.0, 253)); assert_eq!(menu_text_ext(640, 1146), 203);

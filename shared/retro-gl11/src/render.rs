@@ -15,6 +15,9 @@ fn gpu_of(dev: &Device) -> &Gpu {
 pub enum Device { Window(rw::present::Presenter), Headless(Gpu) }
 
 thread_local! { static FRAMES_SINCE: std::cell::Cell<(u32, usize)> = const { std::cell::Cell::new((0, 0)) }; }
+/// Process-wide switch (the host sets it; off = as OpenGL without a w: colours run straight across the screen): draws with a texture weight q interpolate their
+/// colours by it too, so by depth. A host that cuts polygons at the camera gets the same colours before and after the cut.
+pub static COLOR_BY_Q: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 /// bytes per vertex in vertex_bytes (pos 3 + color 4 + uv 2 floats)
 const VSTRIDE: usize = 36;
 /// A 2D overlay vertex: position in output pixels (top-left origin), RGBA colour 0..1, texture coordinate.
@@ -659,6 +662,7 @@ impl GlRenderer {
                     }
                 }
                 Op::Draw(dc) if self.hud_only && dc.tag & crate::state::HUD_DRAW == 0 => { let _ = dc; }
+                Op::Draw(dc) if dc.count == 0 => {}   // a host took all of it out
                 Op::Draw(dc) => {
                     let mut state = Self::render_state(&dc.key, self.textures.get(&dc.texture).map(|t| t.0));
                     if self.tex_filter.0 && dc.key.textured && !dc.key.nearest && dc.tag & crate::state::HUD_DRAW == 0 && !self.hud_tex.contains_key(&dc.texture) {
@@ -699,6 +703,7 @@ impl GlRenderer {
                     for state in std::iter::once(&state).chain(fringe.as_ref()) {
                     let params = DrawParams::default();
                     if dc.key.projective {
+                        let by_q = RenderState { color_by_q: true, ..state.clone() }; let state = if COLOR_BY_Q.load(std::sync::atomic::Ordering::Relaxed) { &by_q } else { state };
                         let v = &vertices[(dc.first as usize).min(vertices.len())..((dc.first + dc.count) as usize).min(vertices.len())];
                         let pb = Self::vertex_bytes_proj(v);
                         self.r.draw(gpu_ref, &Draw {

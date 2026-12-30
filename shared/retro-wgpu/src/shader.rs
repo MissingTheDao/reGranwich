@@ -38,7 +38,7 @@ struct DrawU {
     fog_color: vec4<f32>,
     fog: vec4<f32>,
     stage_const: array<vec4<f32>, 4>,
-    // x: 1 lighting, 2 normalise, 4/8/16 diffuse/ambient/emissive from the vertex colour, 32 flat shading;
+    // x: 1 lighting, 2 normalise, 4/8/16 diffuse/ambient/emissive from the vertex colour, 32 flat shading, 64 colour by q;
     // y: light count; z: alpha compare (0 never .. 7 always); w: active stages.
     flags: vec4<u32>,
     alpha_ref: vec4<f32>,
@@ -69,6 +69,8 @@ struct VOut {
     @location(5) hw: vec2<f32>,   // haze: world height, view depth
     // projective set 0 (s, t, q), interpolated like uv01; (0, 0, 1) when the layout has none (Semantic::TexCoordProj)
     @location(6) @interpolate(perspective, centroid) uvq0: vec3<f32>,
+    // RenderState::color_by_q: the colour went in times q, and this is q, interpolated the same way (at the pixel's middle)
+    @location(7) cq: f32,
 };
 
 fn light(n: vec3<f32>, vcol: vec4<f32>) -> vec4<f32> {
@@ -148,7 +150,7 @@ fn finish(p: vec4<f32>, n: vec3<f32>, vcol: vec4<f32>, uv: array<vec2<f32>, 4>) 
     o.fcolor = o.color;
     o.uv01 = vec4<f32>(gen_coords(0u, vp.xyz, vn, uv), gen_coords(1u, vp.xyz, vn, uv));
     o.uv23 = vec4<f32>(gen_coords(2u, vp.xyz, vn, uv), gen_coords(3u, vp.xyz, vn, uv));
-    o.uvq0 = vec3<f32>(0.0, 0.0, 1.0);
+    o.uvq0 = vec3<f32>(0.0, 0.0, 1.0); o.cq = 1.0;
     o.fog = fog_factor(abs(vp.z));
     o.hw = vec2<f32>(0.0, abs(vp.z));
     if (v.hz_col.w > 0.0) {
@@ -172,7 +174,7 @@ fn finish_t(p: vec4<f32>, vcol: vec4<f32>, uv: array<vec2<f32>, 4>) -> VOut {
     let z = vec3<f32>(0.0);
     o.uv01 = vec4<f32>(gen_coords(0u, z, z, uv), gen_coords(1u, z, z, uv));
     o.uv23 = vec4<f32>(gen_coords(2u, z, z, uv), gen_coords(3u, z, z, uv));
-    o.uvq0 = vec3<f32>(0.0, 0.0, 1.0);
+    o.uvq0 = vec3<f32>(0.0, 0.0, 1.0); o.cq = 1.0;
     o.fog = fog_factor(w);
     o.hw = vec2<f32>(0.0, w);
     return o;
@@ -252,11 +254,12 @@ fn fs(i: VOut) -> @location(0) vec4<f32> {
         let q = vec2<u32>(i.pos.xy) & vec2<u32>(3u);
         if (f32(bm[q.x + 4u * q.y]) >= 16.0 - d.alpha_ref.y) { discard; }
     }
+    let icol = select(i.color, i.color / i.cq, PROJ0 && (d.flags.x & 64u) != 0u);
     let x0 = textureSample(t0, s0, select(i.uv01.xy, i.uvq0.xy / i.uvq0.z, PROJ0));
     let x1 = textureSample(t1, s1, i.uv01.zw);
     let x2 = textureSample(t2, s2, i.uv23.xy);
     let x3 = textureSample(t3, s3, i.uv23.zw);
-    let diff = select(i.color, i.fcolor, (d.flags.x & 32u) != 0u);
+    let diff = select(icol, i.fcolor, (d.flags.x & 32u) != 0u);
     var cur = diff;
     let n = d.flags.w;
     if (n > 0u) { cur = stage(0u, cur, diff, x0); }
@@ -294,13 +297,13 @@ fn fs(i: VOut) -> @location(0) vec4<f32> {
     if (fm == 1u || fm == 4u || fm == 5u || fm == 6u) { vis = clamp((d.fog.y - i.hw.y) / (d.fog.y - d.fog.x), 0.0, 1.0); }
     // RenderState::ps1_mode (colour x vertex alpha; mode 2 darkens by the shape alpha of dark texels)
     let pm = u32(d.alpha_ref.z);
-    if (pm == 1u || pm == 3u) { rgb = rgb * i.color.a; }
+    if (pm == 1u || pm == 3u) { rgb = rgb * icol.a; }
     if (pm == 2u) {
         let dark = max(max(x0.r, x0.g), x0.b) < 0.25 * x0.a;
-        if (dark) { rgb = vec3<f32>(0.0); oa = x0.a * i.color.a; } else { rgb = rgb * i.color.a; oa = 0.0; }
+        if (dark) { rgb = vec3<f32>(0.0); oa = x0.a * icol.a; } else { rgb = rgb * icol.a; oa = 0.0; }
     }
     // raw console colours: the texel's coverage (its alpha) x vertex alpha scales the colour, no darkening
-    if (pm == 4u) { rgb = rgb * x0.a * i.color.a; oa = 0.0; }
+    if (pm == 4u) { rgb = rgb * x0.a * icol.a; oa = 0.0; }
     if ((fm == 5u || fm == 6u) && v.hz_col.w > 0.0) {
         let fh = clamp((v.hz_a.x - i.hw.x) / v.hz_a.y, 0.0, 1.0);
         let fd = clamp((i.hw.y - v.hz_a.z) / (v.hz_a.w - v.hz_a.z), 0.0, 1.0);
@@ -375,7 +378,7 @@ pub(crate) fn source(layout: &VertexLayout) -> String {
     if let Some(a) = layout.get(Semantic::PositionT) {
         let _ = a;
         s += "    var o = finish_t(i.pos, col, uv);\n";
-        if layout.has(Semantic::TexCoordProj) { s += "    o.uvq0 = i.uvq0;\n"; }
+        if layout.has(Semantic::TexCoordProj) { s += "    o.uvq0 = i.uvq0;\n    if ((d.flags.x & 64u) != 0u) { o.cq = i.uvq0.z; o.color = o.color * o.cq; }\n"; }
         s += "    return o;\n}\n";
         return s;
     }
@@ -393,7 +396,7 @@ pub(crate) fn source(layout: &VertexLayout) -> String {
         s += "    p = sp;\n    n = sn;\n";
     }
     s += "    var o = finish(p, n, col, uv);\n";
-    if layout.has(Semantic::TexCoordProj) { s += "    o.uvq0 = i.uvq0;\n"; }
+    if layout.has(Semantic::TexCoordProj) { s += "    o.uvq0 = i.uvq0;\n    if ((d.flags.x & 64u) != 0u) { o.cq = i.uvq0.z; o.color = o.color * o.cq; }\n"; }
     s += "    return o;\n}\n";
     s
 }
@@ -489,7 +492,7 @@ pub(crate) fn draw_block(state: &RenderState, p: &DrawParams) -> (DrawBlock, usi
     put(528, &fog);
     put(624, &[(state.alpha_test.reference.clamp(0.0, 1.0) * 255.0).round(), (state.dither_hide.clamp(0.0, 1.0) * 16.0).round(), state.ps1_mode as f32, 0.0]);
     let active = state.stages.iter().position(|s| s.color_op == Op::Disable).unwrap_or(STAGES) as u32;
-    let flags = (l.enabled as u32) | (l.normalize as u32) << 1 | (m.diffuse_from_vertex as u32) << 2 | (m.ambient_from_vertex as u32) << 3 | (m.emissive_from_vertex as u32) << 4 | (state.flat_shading as u32) << 5;
+    let flags = (l.enabled as u32) | (l.normalize as u32) << 1 | (m.diffuse_from_vertex as u32) << 2 | (m.ambient_from_vertex as u32) << 3 | (m.emissive_from_vertex as u32) << 4 | (state.flat_shading as u32) << 5 | (state.color_by_q as u32) << 6;
     b[608 / 4] = flags;
     b[612 / 4] = count as u32;
     b[616 / 4] = compare_code(state.alpha_test.compare);

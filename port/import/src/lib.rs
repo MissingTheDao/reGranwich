@@ -1,9 +1,10 @@
 //! Import of the player's own disc: a disc image (.cue, .bin, .iso) or a folder / drive holding the disc's files. Every file the port needs is
-//! copied and checked against the disc's list (disc_eu.tsv: path, size, SHA-256). The result has the two trees the port reads:
+//! copied and checked against the disc's list (disc_eu.tsv or disc_usa.tsv: path, size, SHA-256). The result has the two trees the port reads:
 //!   <out>/disc/DATAS/...            as on the disc
 //!   <out>/game/{data,track}         as the original's setup would have installed it (long names for seven pictures; config.pc is written by the game)
 //! The original program (bblit2.exe) is in neither: `program` fetches it by itself, for the build. WKeyKill.dll is not taken at all, the port never loads it.
 //! Everything goes to <out>.part first and is renamed when all of it is right.
+pub mod edition;
 pub mod gamedata;
 pub mod iso;
 pub mod sha256;
@@ -14,6 +15,7 @@ use std::path::{Path, PathBuf};
 
 /// path on the disc (upper case) TAB size TAB SHA-256
 pub const LIST: &str = include_str!("disc_eu.tsv");
+pub const LIST_USA: &str = include_str!("disc_usa.tsv");
 pub const EXE: &str = "DATAS/BIN/BBLIT2.EXE";
 /// the original's programs, which the two trees leave out
 pub fn left_out(path: &str) -> bool { path.starts_with("DATAS/BIN/") }
@@ -80,7 +82,7 @@ pub fn installed(path: &str) -> Option<String> {
     let (dir, name) = path.strip_prefix("DATAS/")?.split_once('/')?;
     if name.contains('/') { return None; }
     match dir {
-        "DATA" => Some(format!("data/{}", LONG.iter().find(|l| l.0 == name).map_or_else(|| name.to_ascii_lowercase(), |l| l.1.to_string()))),
+        "DATA" => Some(format!("data/{}", LONG.iter().find(|l| l.0 == name || l.1.eq_ignore_ascii_case(name)).map_or_else(|| name.to_ascii_lowercase(), |l| l.1.to_string()))),
         "TRACK" => Some(format!("track/{}", name.to_ascii_lowercase())),
         _ => None,
     }
@@ -96,8 +98,16 @@ fn right_disc(src: &mut Source, rows: &[Row]) -> Result<(), String> {
     let exe = rows.iter().find(|r| r.path == EXE).ok_or("the disc list is empty")?;
     if src.size(EXE).is_none() && src.size("SYSTEM.CNF").is_some() { return Err("this is a PlayStation disc; the PC disc of Bugs Bunny & Taz: Time Busters is needed".into()); }
     if src.size(EXE).is_none() { return Err("this isn't the disc of Bugs Bunny & Taz: Time Busters (no Datas/bin/bblit2.exe on it)".into()); }
-    if src.copy(EXE, &mut std::io::sink())? != exe.sha { return Err("this is another edition of Bugs Bunny & Taz: Time Busters; the European PC disc (version 1.0.3.0) is needed".into()); }
+    if src.copy(EXE, &mut std::io::sink())? != exe.sha { return Err(format!("this is another edition of Bugs Bunny & Taz: Time Busters; the {} PC disc (version 1.0.3.0) is needed", if edition::Edition::of(&exe.sha) == edition::Edition::Usa { "American" } else { "European" })); }
     Ok(())
+}
+
+/// which of the known discs this is, by its program file
+pub fn edition(from: &Path) -> Result<edition::Edition, String> {
+    let mut src = Source::open(from)?; if src.size(EXE).is_none() { right_disc(&mut src, &rows(LIST))?; }
+    let sha = src.copy(EXE, &mut std::io::sink())?;
+    [edition::Edition::Europe, edition::Edition::Usa].into_iter().find(|e| rows(e.list()).iter().any(|r| r.path == EXE && r.sha == sha))
+        .ok_or_else(|| "this is another edition of Bugs Bunny & Taz: Time Busters; the European or the American PC disc (version 1.0.3.0) is needed".into())
 }
 
 /// Only the original program, from the disc into the file `to`: a new file first, renamed when it is right.
@@ -191,5 +201,9 @@ mod tests {
         let r = rows(LIST); assert!(r.len() > 500 && r.iter().all(|r| r.sha.len() == 64 && r.path.starts_with("DATAS/") && r.path == r.path.to_ascii_uppercase()));
         for (s, _) in LONG { assert!(r.iter().any(|r| r.path == format!("DATAS/DATA/{s}")), "{s}"); }
         let mut n: Vec<String> = r.iter().filter_map(|r| installed(&r.path)).collect(); let k = n.len(); n.sort(); n.dedup(); assert_eq!((n.len(), k), (94, 94));
+        // the USA disc has the long names itself, three languages and three language pictures fewer
+        let u = rows(LIST_USA); assert_eq!((u.len(), r.len()), (352, 556)); let mut m: Vec<String> = u.iter().filter_map(|r| installed(&r.path)).collect(); m.sort(); m.dedup();
+        assert_eq!(m.len(), 91); assert!(m.iter().all(|x| n.contains(x)), "every file of the USA game has a name the European one has too");
+        assert_eq!(edition::Edition::of(&u.iter().find(|r| r.path == EXE).unwrap().sha), edition::Edition::Usa); assert_eq!(edition::Edition::of(&r.iter().find(|r| r.path == EXE).unwrap().sha), edition::Edition::Europe);
     }
 }

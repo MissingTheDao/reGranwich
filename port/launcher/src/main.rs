@@ -42,12 +42,14 @@ mod window;
 use setup::{Need, Paths, Shared, Start};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
+use regranwich_import::edition::Edition;
 
 const USAGE: &str = "regranwich                          the launcher's window
 regranwich --status                 what is there and what is missing
 regranwich --import <disc>          take the game's files from a disc image (.cue, .bin, .iso), folder or drive
 regranwich --program <disc>         read only the original program again, when a later build or repair needs it
 regranwich --build [--delete-cache] build the game (also after an update; only what changed is built again)
+regranwich --edition europe|usa    the edition to play from now on, when both discs are here
 regranwich --start 1p|2p|load:<n>   start the game: one player, two players or a saved game";
 
 const NO_DISC: &str = "The game's files are not there yet: --import <disc>";
@@ -88,17 +90,22 @@ fn run() -> Result<u8, String> {
     // one download for the build driver on Windows, which checks the file's checksum; no data folder, no lock (the launcher that runs the build holds it)
     if let ["--download", url, dest] = w[..] { return net::download(url, Path::new(dest), &mut |_, _| {}).map(|_| 0); }
     if w == ["--help"] { println!("{USAGE}"); return Ok(0); }
-    let paths = Paths::new();
+    let mut paths = Paths::new();
     if let Some(m) = setup::root_problem(&paths.root) { return Err(m); }
     console::attach_or_log(&paths.root);
     let _lock = setup::lock_instance(&paths.root)?;
+    build::move_old_cache(&paths);
     match w[..] {
         [] => window::run(&paths),
         ["--status"] => {
             setup::tidy(&paths);
-            println!("data folder: {}\nneeded: {}", paths.root.display(), match setup::need(&paths) { Need::Disc => "the disc", Need::Build => "the build", Need::Program | Need::Repair => "the disc, for a build", Need::Nothing => "nothing" });
+            println!("data folder: {}\nedition: {}{}\nneeded: {}", paths.root.display(), paths.edition.name(), if setup::other_here(&paths) { " (the other one is here too)" } else { "" }, match setup::need(&paths) { Need::Disc => "the disc", Need::Build => "the build", Need::Program | Need::Repair => "the disc, for a build", Need::Nothing => "nothing" });
             for s in saves::list(&paths.saves()) { println!("saved game {}: {}, level {}, {} player{}", s.slot, s.text, s.level, 1 + s.two_players as u8, if s.two_players { "s" } else { "" }); }
             Ok(0)
+        }
+        ["--edition", e @ ("europe" | "usa")] => {
+            let e = if e == "usa" { Edition::Usa } else { Edition::Europe }; if e != paths.edition { if !setup::other_here(&paths) { return Err(NO_DISC.into()); } paths = paths.other(); }
+            paths.choose().map_err(|e| e.to_string())?; Ok(0)
         }
         ["--import", from] => { let (from, q) = (PathBuf::from(from), paths.clone()); shown(move |p| setup::take_disc(&from, &q, p)).map(|_| 0) }
         ["--build"] | ["--build", "--delete-cache"] if !setup::files_ok(&paths) => Err(NO_DISC.into()),

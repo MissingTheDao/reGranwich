@@ -140,7 +140,7 @@ fn limb_place() -> bool { static W: std::sync::OnceLock<bool> = std::sync::OnceL
 
 /// Why a (prev, shown) pair does not blend (counted per pair, printed at exit).
 #[derive(Default, Debug)]
-struct Drops { turn_switched: u64, place: PlaceTotals, sprites: SpriteCensus, snap_logged: u32, snaps: u64, tear_class: [u64; 4], diag: crate::blendcore::Diag, tears: u64, stale: u64, blended: u64, no_keys: u64, surface: u64, tex: u64, not_consecutive: u64, pair_rule: u64, cut_hint: u64, cut_scripted: u64, cut_backstop: u64, persp: u64 }
+struct Drops { turn_switched: u64, split: u64, place: PlaceTotals, sprites: SpriteCensus, snap_logged: u32, snaps: u64, tear_class: [u64; 4], diag: crate::blendcore::Diag, tears: u64, stale: u64, blended: u64, no_keys: u64, surface: u64, tex: u64, not_consecutive: u64, pair_rule: u64, cut_hint: u64, cut_scripted: u64, cut_backstop: u64, persp: u64 }
 
 /// Sprite census: class-2 corners keyed in B, of them matched in A; record lifetimes in builds;
 /// matched corners' displacement (log2 buckets of view units).
@@ -294,6 +294,21 @@ fn fade_switches(fade: &mut crate::fadein::FadeIn, ghosts: &mut Vec<Ghost>, a: O
     }
 }
 
+/// A corner moved in depth from `z`: its texture weight (q = a constant / depth, u and v times q) goes with it. A corner behind the camera has no depth here.
+fn weigh(x: &mut Vertex, z: f32) { let n = x.pos[2]; if z < 0.0 && n < 0.0 && n != z { let r = z / n; x.q *= r; x.uv = x.uv.map(|t| t * r); } }
+/// The corners of `v` were moved from where step `b` has them. The game weighs a texture by the depth of its corners; with the step's weights on moved
+/// corners it lies wrong in the polygon and springs back at the next step: textures seemed to bend while the camera moved. A polygon with one weight for all
+/// its corners is drawn without perspective by the game (or lies flat to the view) and stays as it is.
+fn keep_perspective(v: &mut [Vertex], b: &[Vertex], ops: &[Op]) {
+    for op in ops { let Op::Draw(d) = op else { continue }; if !d.key.textured || d.count % 3 != 0 { continue; }
+        let r = d.first as usize..((d.first + d.count) as usize).min(b.len());
+        for (v, b) in v[r.clone()].chunks_exact_mut(3).zip(b[r].chunks_exact(3)) { keep_triangle(v, b); } }
+}
+fn keep_triangle(v: &mut [Vertex], b: &[Vertex]) {
+    if b.iter().all(|x| x.q == b[0].q) { return; }
+    for (v, b) in v.iter_mut().zip(b) { (v.q, v.uv) = (b.q, b.uv); weigh(v, b.pos[2]); }
+}
+
 /// The ghosts' draws go behind the last draw of the world or an object, before what is laid over them (HUD, screen fade).
 fn with_ghosts(ghosts: &[Ghost], fade: &crate::fadein::FadeIn, f: &Held, alpha: f32, v: &mut Vec<Vertex>, ops: Vec<Op>) -> Vec<Op> {
     let Some(fk) = f.fk.as_ref() else { return ops };
@@ -305,7 +320,7 @@ fn with_ghosts(ghosts: &[Ghost], fade: &crate::fadein::FadeIn, f: &Held, alpha: 
         if diag_ghost() { eprintln!("ghost: build {} object {:x} alpha {alpha:.3} hide {hide} at op {at} of {} depth {:.0}", f.tick.build, g.obj, ops.len(), g.b[0][2]); }
         if hide >= 16 { continue; }
         let base = v.len() as u32;
-        for (i, x) in g.v.iter().enumerate() { let mut x = *x; x.pos = std::array::from_fn(|c| g.a[i][c] + (g.b[i][c] - g.a[i][c]) * alpha); v.push(x); }
+        for (i, x) in g.v.iter().enumerate() { let mut x = *x; let z = x.pos[2]; x.pos = std::array::from_fn(|c| g.a[i][c] + (g.b[i][c] - g.a[i][c]) * alpha); if x.q != 1.0 { weigh(&mut x, z); } v.push(x); }
         for d in &g.draws { let mut d = *d; d.first += base; d.key.fade = d.key.fade.max(hide); add.push(Op::Draw(d)); }
     }
     let mut out = ops; out.splice(at + 1..at + 1, add); out
@@ -342,7 +357,12 @@ fn fade_ops(fade: &crate::fadein::FadeIn, f: &Held, alpha: f64) -> Option<Vec<Op
     Some(out)
 }
 
-fn prepare(a: Option<&Held>, b: &Held, drops: &mut Drops, total: &mut crate::blendcore::Stats) -> Option<crate::blendcore::Pair> {
+/// The world's colours (z != 0) at another step of the screen fade. `light`: the PS1 light's factor, which the game's colours of up to 1 carry already; with 1 as the
+/// limit the pictures between two steps of every fade lost what is brighter, and their tint with it (2026-12-29).
+fn faded(v: &mut [Vertex], s: f32, light: f32) {
+    if s != 1.0 { for x in v.iter_mut().filter(|x| x.pos[2] != 0.0) { for c in &mut x.color[..3] { *c = (*c * s).min(light.max(1.0)); } } }
+}
+fn prepare(a: Option<&Held>, b: &mut Held, drops: &mut Drops, total: &mut crate::blendcore::Stats) -> Option<crate::blendcore::Pair> {
     use crate::blendcore::{Index, Limits, Pair, VKey};
     let Some(fb) = b.fk.as_ref() else { drops.no_keys += 1; return None };
     drops.stale += fb.stale as u64;
@@ -365,16 +385,24 @@ fn prepare(a: Option<&Held>, b: &Held, drops: &mut Drops, total: &mut crate::ble
     }
     // subdivided midpoints carry no key (retro-gl11 PERSP): never on in this port; if it were, blending would tear
     if retro_gl11::state::PERSP.load(Relaxed) { drops.persp += 1; return None; }
-    // class 3 (shadows, fade-in only) never blends: unkeyed here, as before
-    let key = |v: &Vertex, f: &crate::hfrblend::FrameKeys| -> Option<VKey> { if v.src == u32::MAX { None } else { f.keys.get(v.src as usize).copied().filter(|k| k.class != 3) } };
+    // room vertices by their room's matrices (REGRANWICH_WORLD_PLACE=off = matching only, to compare)
+    let mut place = if world_place() { crate::blendcore::Place::new(&fa.rooms, &fb.rooms, fa.focal, fb.focal).map(|p| if limb_place() { p.limbs(&fa.limbs, &fb.limbs, &fb.first) } else { p }) } else { None };
+    // room triangles that reach behind the last view (REGRANWICH_NEAR_SPLIT=off: as before 2026-12-29, to compare)
+    if let (Some(p), true) = (place.as_mut(), crate::nearcut::on() && crate::env_once!("REGRANWICH_NEAR_SPLIT").as_deref() != Ok("off")) {
+        let from = crate::nearcut::split(&mut b.v, &mut b.ops, b.fk.as_mut().unwrap(), fa.focal, |k, q| p.old(k, q));
+        if !from.is_empty() { p.hidden = b.v.iter().enumerate().filter_map(|(i, x)| Some((i as u32, *from.get(&x.src)?))).collect(); drops.split += 1; }
+    }
+    let b = &*b; let fb = b.fk.as_ref().unwrap();
+    // class 3, shadows and marks on the ground: until 2026-12-29 they stayed at the step while all else moved, and trembled (REGRANWICH_SHADOW_BLEND=off: so, to compare)
+    static SHADOWS: std::sync::OnceLock<bool> = std::sync::OnceLock::new(); let shadows = *SHADOWS.get_or_init(|| std::env::var("REGRANWICH_SHADOW_BLEND").as_deref() != Ok("off"));
+    let key = |v: &Vertex, f: &crate::hfrblend::FrameKeys| -> Option<VKey> { if v.src == u32::MAX { None } else { f.keys.get(v.src as usize).copied().filter(|k| k.class != 3 || shadows) } };
     let a_pos: Vec<[f32; 3]> = a.v.iter().map(|v| v.pos).collect();
     let a_keys: Vec<Option<VKey>> = a.v.iter().map(|v| key(v, fa)).collect();
     let b_pos: Vec<[f32; 3]> = b.v.iter().map(|v| v.pos).collect();
     let b_keys: Vec<Option<VKey>> = b.v.iter().map(|v| key(v, fb)).collect();
     if crate::nodecensus::on() { crate::nodecensus::run(b.tick.build, (&a_pos, &a_keys, fa), (&b_pos, &b_keys, fb)); }
-    // room vertices by their room's matrices (REGRANWICH_WORLD_PLACE=off = matching only, to compare)
-    let place = if world_place() { crate::blendcore::Place::new(&fa.rooms, &fb.rooms, fa.focal, fb.focal).map(|p| if limb_place() { p.limbs(&fa.limbs, &fb.limbs, &fb.first) } else { p }) } else { None };
     let mut pair = Pair::new_placed(&Index::build(&a_pos, &a_keys), &b_pos, &b_keys, &fb.jumped, &Limits { max_disp: MAX_DISP, collapse_share: if crate::env_set!("REGRANWICH_DIAG_NODEFORM") { f32::INFINITY } else { COLLAPSE_SHARE }, collapse_min: COLLAPSE_MIN, rigid_est: crate::env_set!("REGRANWICH_DIAG_RIGIDEST"), front: true }, place.as_ref(), &fb.joints);   // rigid_est off: replays tclass2 / tclass3 raised estimate tears 24 -> 126 / 43
+    if crate::nearcut::on() { let p = crate::nearcut::passed(&a.v, fa, &b.v, fb, |i| pair.source(i).map(|s| s.0)); pair.passed = p; }
     // stiff parts in fast turns (REGRANWICH_NODE_TURN=off: straight lines only, to compare)
     if crate::nodeturn::on() {
         let t0 = std::time::Instant::now();
@@ -576,7 +604,7 @@ static RUNNING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::n
 /// three runs without a frame limit (2026-12-25). Waits at most one second for it.
 pub fn end_process(code: i32) -> ! {
     use std::sync::atomic::Ordering::SeqCst;
-    crate::playtimes::steps_end();
+    crate::playtimes::steps_end(); crate::playrec::finish();
     STOP.store(true, SeqCst);
     let t = std::time::Instant::now();
     while RUNNING.load(SeqCst) && t.elapsed().as_millis() < 1000 { std::thread::sleep(std::time::Duration::from_millis(1)); }
@@ -708,7 +736,7 @@ fn run(r: &mut GlRenderer, rx: &Receiver<Msg>, epoch: std::time::Instant, plog: 
                                 }
                             }
                         }
-                        pair = shown.as_ref().filter(|b| b.fk.is_some() && crate::hfrblend::blend_on()).and_then(|b| prepare(prev.as_ref(), b, &mut drops, &mut total));
+                        pair = shown.as_mut().filter(|b| b.fk.is_some() && crate::hfrblend::blend_on()).and_then(|b| prepare(prev.as_ref(), b, &mut drops, &mut total));
                         if crate::fadein::on() { if let Some(b) = shown.as_ref() { fade_scan(&mut fade, prev.as_ref(), b); if fade_switch() { fade_switches(&mut fade, &mut ghosts, prev.as_ref(), b, &mut fade_n); }
                             if b.tick.build % 300 == 0 && census() { eprintln!("fade by distance: {} on ({} turned round), {} off, {} off not drawn (a corner behind the camera)", fade_n[0], fade_n[1], fade_n[2], fade_n[3]); } } }
                         // running summary (a quit step ends the process before `Quit` reaches this thread)
@@ -732,7 +760,7 @@ fn run(r: &mut GlRenderer, rx: &Receiver<Msg>, epoch: std::time::Instant, plog: 
         if gone { blend_summary(&drops, &total); return; }
         let Some(f) = shown.as_ref() else { continue };
         let mut alpha_used = 1.0f32;
-        // phase 2: blend prev -> shown when the pair holds (`prepare`); positions only, B's ops / UVs / colours
+        // phase 2: blend prev -> shown when the pair holds (`prepare`): positions, the textures' weights with them; B's ops / colours
         match (pair.as_ref().filter(|_| pc != Pace::Ticks), prev.as_ref()) {
             (Some(p), Some(a)) => {
                 let now = epoch.elapsed().as_secs_f64();
@@ -750,10 +778,11 @@ fn run(r: &mut GlRenderer, rx: &Receiver<Msg>, epoch: std::time::Instant, plog: 
                 }
                 let mut v = f.v.clone();
                 for (x, p) in v.iter_mut().zip(p.positions(alpha)) { x.pos = p; }
+                keep_perspective(&mut v, &f.v, &f.ops);
                 if let Some(k) = f.fk.as_ref() { if crate::nearcut::keep_true() { crate::nearcut::close_edges(&mut v, &k.edges); } }
                 // the screen fade: world colours (z != 0) between the two ticks' fade factors
                 let s = crate::hfrblend::fade_scale(a.fk.as_ref().and_then(|k| k.fade), f.fk.as_ref().and_then(|k| k.fade), alpha);
-                if s != 1.0 { for x in v.iter_mut().filter(|x| x.pos[2] != 0.0) { for c in &mut x.color[..3] { *c = (*c * s).min(1.0); } } }
+                faded(&mut v, s, crate::ps1light::scale().unwrap_or(1.0));
                 let mut fo = if crate::fadein::on() { fade_ops(&fade, f, alpha as f64) } else { None };
                 if !ghosts.is_empty() { fo = Some(with_ghosts(&ghosts, &fade, f, alpha, &mut v, fo.unwrap_or_else(|| f.ops.clone()))); }
                 lead(Some(a), f, alpha, &mut v);
@@ -855,6 +884,35 @@ mod pace_tests {
         assert!(reaches_picture(&t([90.0, 150.0, 180.0]), &p) && reaches_picture(&t([-150.0, 150.0, 180.0]), &p), "one corner in, or right across");
     }
 
+    #[test]
+    fn a_texture_stays_in_place_between_two_steps() {
+        // a floor triangle, the camera 100 units further at step B; the texture repeats every 256 units of the floor
+        let floor = [[-300.0f32, -100.0, -200.0], [400.0, -100.0, -300.0], [50.0, -100.0, -2000.0]]; let f = 400.0f32;
+        let put = |p: [f32; 3], ahead: f32| { let z = p[2] + ahead; Vertex { pos: [p[0] * f / -z, p[1] * f / -z, z], uv: [p[0] / 256.0 / -z, p[2] / 256.0 / -z], q: 1.0 / -z, color: [1.0; 4], src: 0 } };
+        let b = floor.map(|p| put(p, 100.0)); let half = floor.map(|p| put(p, 50.0));
+        // where the floor's own middle lies in the picture, and which place of the texture is drawn there
+        let mid: [f32; 3] = std::array::from_fn(|c| (floor[0][c] + floor[1][c] + floor[2][c]) / 3.0); let at = put(mid, 50.0).pos;
+        let drawn = |t: &[Vertex; 3]| { let p = t.map(|v| v.pos); let area = |a: [f32; 3], b: [f32; 3], c: [f32; 3]| (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+            let w = [area(at, p[1], p[2]), area(p[0], at, p[2]), area(p[0], p[1], at)]; let q: f32 = (0..3).map(|i| w[i] * t[i].q).sum(); [0, 1].map(|c| (0..3).map(|i| w[i] * t[i].uv[c]).sum::<f32>() / q * 256.0) };
+        let mut v = b; for (x, h) in v.iter_mut().zip(&half) { x.pos = h.pos; }
+        let off = |d: [f32; 2]| (d[0] - mid[0]).hypot(d[1] - mid[2]);
+        assert!(off(drawn(&v)) > 20.0, "with the step's weights the texture lies {:.1} units off", off(drawn(&v)));
+        keep_triangle(&mut v, &b); assert!(off(drawn(&v)) < 0.1, "{:.3} units off", off(drawn(&v)));
+        // at the step itself nothing changes; one weight for all corners stays; a corner behind the camera keeps its weight
+        let mut same = b; keep_triangle(&mut same, &b); assert_eq!(same, b);
+        let flat = b.map(|x| Vertex { q: 0.5, ..x }); let mut v = flat; v[0].pos = half[0].pos; keep_triangle(&mut v, &flat); assert_eq!(v.map(|x| x.q), [0.5; 3]);
+        let mut c = b; c[0].pos[2] = 200.0; let mut v = c; v[1].pos = half[1].pos; keep_triangle(&mut v, &c); assert_eq!((v[0].q, v[1].q != c[1].q), (c[0].q, true));
+    }
+
+    #[test]
+    fn a_fade_keeps_the_tint_of_what_is_brighter_than_white() {
+        let at = |z: f32, c: [f32; 4]| Vertex { pos: [0.0, 0.0, z], uv: [0.0; 2], q: 1.0, color: c, src: 0 }; let near = |a: [f32; 4], b: [f32; 4]| a.iter().zip(b).all(|(a, b)| (a - b).abs() < 1e-5);
+        // a step darker by a tenth, light 1.4; the first picture after the step before is as that was: blue stays above the others
+        let before = [0.9, 1.0, 1.4, 0.5]; let mut v = [at(-100.0, [0.81, 0.9, 1.26, 0.5]), at(0.0, [0.9; 4])]; faded(&mut v, 1.0 / 0.9, 1.4);
+        assert!(near(v[0].color, before), "{:?}", v[0].color); assert_eq!(v[1].color, [0.9; 4], "what lies on the screen is not faded here");
+        // no more than the light gives; without it no more than 1
+        for (light, most) in [(1.4, 1.4), (1.0, 1.0)] { let mut v = [at(-100.0, [1.0; 4])]; faded(&mut v, 2.0, light); assert_eq!(v[0].color, [most, most, most, 1.0]); }
+    }
     #[test]
     fn pace_from_settings() {
         assert_eq!(Pace::from_settings(0, true, 144.0, 30.0).0, Pace::Vsync);

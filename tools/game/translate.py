@@ -39,8 +39,9 @@ def main():
     hand = os.path.join(W, 'c2rs_in'); shutil.rmtree(hand, ignore_errors=True); os.makedirs(hand)
     for l in rows(os.path.join(G, 'refpatches/MANIFEST.tsv')):
         tgt, base = l.split('\t')[:2]
+        ed = os.environ.get('C2RS_ADDRMAP', ''); own = os.path.join(G, 'refpatches', ed, tgt + '.rp')   # an edition's own patch where its function is another one
         r = subprocess.run([sys.executable, A + '/translate/refpatch.py', 'apply', os.path.join(W, 'dectree', base),
-                            os.path.join(G, 'refpatches', tgt + '.rp'), os.path.join(hand, tgt + '.c')], stdout=subprocess.DEVNULL)
+                            own if ed and os.path.isfile(own) else os.path.join(G, 'refpatches', tgt + '.rp'), os.path.join(hand, tgt + '.c')], stdout=subprocess.DEVNULL)
         if r.returncode:
             print('refpatch %s does not apply to the current decompile: remake it' % tgt, file=sys.stderr); sys.exit(3)
     for f in os.listdir(os.path.join(G, 'refpatches')):

@@ -22,7 +22,7 @@ pub enum Kind { Turn, Open(Topic), Wait, Pick }
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Question { StopBuild, QuitBuild, BuildAgain, DeleteBuildFiles, /** once, after the first build */ CleanUp }
 #[derive(Clone, Debug, PartialEq)]
-pub enum Act { PickImage, PickFolder, Go(Page), Take(What, PathBuf), Play(Start), Build, BuildAgain, DeleteBuildFiles, Copy(PathBuf), OwnTool(usize), PickTool(usize), Row(Topic, usize, Kind), PlayOld, StopBuild, KeepBuildFiles, Quit, QuitNow }
+pub enum Act { PickImage, PickFolder, Go(Page), Take(What, PathBuf), Play(Start), Build, BuildAgain, DeleteBuildFiles, Copy(PathBuf), OwnTool(usize), PickTool(usize), Row(Topic, usize, Kind), PlayOld, /** the other edition of the game */ Edition, StopBuild, KeepBuildFiles, Quit, QuitNow }
 
 /// What the window has to do; everything else happens here.
 #[derive(Clone, Debug, PartialEq)]
@@ -57,6 +57,10 @@ pub trait Host {
     fn old_game(&self) -> bool;
     /// the player wants that; true: an update waits
     fn play_old(&mut self) -> bool;
+    /// the other edition is here too: its line in the menu
+    fn other_edition(&self) -> Option<&'static str>;
+    /// plays that one from now on
+    fn change_edition(&mut self);
     fn build(&mut self, from_scratch: bool);
     /// deletes what only the build needs: its tools, downloads and what it made on the way
     fn delete_build_files(&mut self);
@@ -83,7 +87,7 @@ pub trait Host {
 }
 
 #[derive(Clone, Debug, PartialEq)]
-pub struct View { pub title: String, pub body: Vec<String>, pub small: Vec<String>, pub items: Vec<Item>, pub selected: usize, pub steps: Vec<(&'static str, Step)>, pub part: Option<f32>, /** the page waits for a key or button for the chosen line */ pub waiting: bool }
+pub struct View { pub title: String, pub body: Vec<String>, pub small: Vec<String>, pub items: Vec<Item>, pub selected: usize, pub steps: Vec<(&'static str, Step)>, pub part: Option<f32>, /** a word in the lower left corner */ pub corner: Option<String>, /** the page waits for a key or button for the chosen line */ pub waiting: bool }
 
 /// The build's steps as the page numbers them, with the names the build driver uses.
 const STEPS: [(&str, &[&str]); 8] = [("Check", &["preflight"]), ("Download tools", &["fetch"]), ("Unpack tools", &["unpack"]), ("Install Rust", &["rust"]), ("Read the game program", &["decompile"]),
@@ -115,12 +119,14 @@ impl<H: Host> Pages<H> {
         if !self.host.program_here() { self.host.ask_program(); self.go(Page::Disc); self.above.clear(); return; }
         self.notes.clear(); self.host.build(from_scratch); self.go(Page::Building); self.above.clear(); }
 
+    fn edition_item(&self) -> Option<Item> { self.host.other_edition().map(|w| Item { text: tr(w).into(), value: None, act: Act::Edition }) }
     fn items(&self) -> Vec<Item> {
         let i = |w: &'static str, a: Act| Item { text: tr(w).to_string(), value: None, act: a }; let s = |text: String, act: Act| Item { text, value: None, act };
         match &self.page {
             Page::Disc => {
                 let mut v = vec![i("Disc image", Act::PickImage), i("Disc or folder", Act::PickFolder)];
                 match self.host.need() { Need::Program if self.host.old_game() => v.push(i("Play the installed version", Act::PlayOld)), Need::Program | Need::Repair => {} _ => v.push(i("Own tools", Act::Go(Page::Tools))) }
+                if self.host.need() != Need::Nothing { v.extend(self.edition_item()); }
                 // reached from Setup, with the game already there
                 v.push(if self.host.need() != Need::Nothing { i("Quit", Act::Quit) } else { i("Back", Act::Go(Page::Files)) });
                 v
@@ -135,7 +141,7 @@ impl<H: Host> Pages<H> {
             Page::Setup => vec![i("Controls", Act::Go(Page::Set(Topic::Controls))), i("Video", Act::Go(Page::Set(Topic::Video))), i("Language", Act::Go(Page::Set(Topic::Language))), i("Sound", Act::Go(Page::Set(Topic::Sound))),
                 i("Game files", Act::Go(Page::Files)), i("Back", Act::Go(Page::Ready))],
             Page::Set(t) => self.host.rows(*t).into_iter().enumerate().map(|(k, r)| Item { text: r.name, value: Some(r.value).filter(|v| !v.is_empty()), act: Act::Row(*t, k, r.kind) }).chain([i("Back", Act::Go(over(*t)))]).collect(),
-            Page::Files => vec![i("Own tools", Act::Go(Page::Tools)), i("Build again", Act::Go(Page::Ask(Question::BuildAgain))), i("Delete build files", Act::Go(Page::Ask(Question::DeleteBuildFiles))), i("Another disc", Act::Go(Page::Disc)), i("Back", Act::Go(Page::Setup))],
+            Page::Files => self.edition_item().into_iter().chain([i("Own tools", Act::Go(Page::Tools)), i("Build again", Act::Go(Page::Ask(Question::BuildAgain))), i("Delete build files", Act::Go(Page::Ask(Question::DeleteBuildFiles))), i("Another disc", Act::Go(Page::Disc)), i("Back", Act::Go(Page::Setup))]).collect(),
             Page::Browse(w, dir) => {
                 let from = match w { What::Disc => Page::Disc, What::Tool(_) => Page::Tools }; let mut v = Vec::new();
                 if let Some(d) = dir {
@@ -155,6 +161,7 @@ impl<H: Host> Pages<H> {
                     v.push(s(format!("{}: {}", t.name, tr("folder")), Act::PickTool(k)));
                 }
                 if self.host.need() == Need::Build && self.host.old_game() { v.push(i("Play the installed version", Act::PlayOld)); }
+                if self.host.need() == Need::Build { v.extend(self.edition_item()); }
                 v.push(match self.host.need() { Need::Disc | Need::Program | Need::Repair => i("Back", Act::Go(Page::Disc)), Need::Build => i("Build", Act::Build), Need::Nothing => i("Back", Act::Go(Page::Files)) });
                 v
             }
@@ -167,6 +174,7 @@ impl<H: Host> Pages<H> {
             Page::Failed { retry, .. } => {
                 let mut v = vec![i("Try again", (**retry).clone())];
                 if **retry == Act::Build { v.push(i("Own tools", Act::Go(Page::Tools))); if self.host.need() != Need::Nothing && self.host.old_game() { v.push(i("Play the installed version", Act::PlayOld)); } } else if **retry == Act::DeleteBuildFiles { v.push(i("Back", Act::Go(self.cleaned()))); } else { v.push(i("Another disc", Act::Go(Page::Disc))); }
+                if **retry != Act::DeleteBuildFiles { v.extend(self.edition_item()); }
                 v.push(i("Quit", Act::Quit));
                 v
             }
@@ -175,7 +183,7 @@ impl<H: Host> Pages<H> {
 
     pub fn view(&self) -> View {
         let items = self.items(); let t = |s: &'static str| tr(s).to_string();
-        let mut v = View { title: String::new(), body: vec![], small: vec![], selected: self.selected.min(items.len().saturating_sub(1)), items, steps: vec![], part: None, waiting: self.waiting };
+        let mut v = View { title: String::new(), body: vec![], small: vec![], selected: self.selected.min(items.len().saturating_sub(1)), items, steps: vec![], part: None, corner: None, waiting: self.waiting };
         let work = self.host.work().unwrap_or_default();
         match &self.page {
             Page::Disc => {
@@ -185,7 +193,7 @@ impl<H: Host> Pages<H> {
                         else { "A file of the game is missing or damaged; your disc is needed once more to make it again. Choose its disc image (.cue, .bin or .iso), or the inserted disc or a folder with its files." }));
                     v.small.push(t("Only the game's program is read from it. Your saved games and settings stay.")); return v;
                 }
-                v.body.push(t("Choose your European PC disc of Bugs Bunny & Taz: Time Busters: its disc image (.cue, .bin or .iso), or the inserted disc or a folder with its files. You can also drop it on this window."));
+                v.body.push(t("Choose your PC disc of Bugs Bunny & Taz: Time Busters, the European or the American one: its disc image (.cue, .bin or .iso), or the inserted disc or a folder with its files. You can also drop it on this window."));
                 v.small.push(t("The files are copied once (about 510 MB) and checked. Nothing is sent anywhere."));
                 v.small.push(format!("{} {}", tr("Data folder:"), self.host.data_folder()));
             }
@@ -197,7 +205,10 @@ impl<H: Host> Pages<H> {
                 v.steps = STEPS.iter().enumerate().map(|(k, (n, _))| (tr(n), match now { Some(x) if k < x => Step::Done, Some(x) if k == x => Step::Now, _ => Step::Open })).collect();
                 v.small.push(t("Only once: a few minutes to half an hour, plus the downloads from the official sites."));
             }
-            Page::Ready => { v.title = t("Ready to play"); v.small = self.notes.clone(); }
+            Page::Ready => { v.title = t("Ready to play"); v.small = self.notes.clone();
+                // with both editions here: which one this is
+                if let Some(o) = self.host.other_edition() { v.corner = Some(t(if o == "Play the American version" { "European version" } else { "American version" })); }
+            }
             Page::Load => { v.title = t("Load game"); if v.items.len() == 1 { v.body.push(t("There are no saved games yet.")); } }
             Page::Setup => v.title = t("Setup"),
             Page::Set(q) => {
@@ -308,6 +319,7 @@ impl<H: Host> Pages<H> {
                 return Out::Start(s);
             }
             Act::PlayOld => { let waits = self.host.play_old(); self.home(); self.notes = if waits { vec![tr("This is the version from before the update. The update goes on at the next start.").into()] } else { vec![] }; }
+            Act::Edition => { self.host.change_edition(); self.home(); }
             Act::Build => self.build(false),
             Act::BuildAgain => self.build(true),
             Act::KeepBuildFiles => { self.host.clean_up_done(false); self.home(); }
@@ -362,7 +374,7 @@ mod tests {
     use std::rc::Rc;
 
     #[derive(Default)]
-    struct State { disc: bool, built: bool, no_program: bool, asked: bool, old: bool, playing_old: bool, saves: Vec<Save>, work: Option<Work>, log: Vec<String>, tool: Option<String>, tool_on: bool, value: i32, ask: Option<u64> }
+    struct State { disc: bool, built: bool, no_program: bool, asked: bool, old: bool, playing_old: bool, saves: Vec<Save>, work: Option<Work>, log: Vec<String>, tool: Option<String>, tool_on: bool, value: i32, ask: Option<u64>, other: bool }
     #[derive(Clone, Default)]
     struct Fake(Rc<RefCell<State>>);
     impl Host for Fake {
@@ -371,6 +383,8 @@ mod tests {
         fn ask_program(&mut self) { self.0.borrow_mut().asked = true; }
         fn old_game(&self) -> bool { self.0.borrow().old }
         fn play_old(&mut self) -> bool { let mut s = self.0.borrow_mut(); s.playing_old = true; s.asked = false; !s.built }
+        fn other_edition(&self) -> Option<&'static str> { self.0.borrow().other.then_some("Play the American version") }
+        fn change_edition(&mut self) { let mut s = self.0.borrow_mut(); s.log.push("edition".into()); s.built = !s.built; }
         fn saves(&self) -> Vec<Save> { self.0.borrow().saves.clone() }
         fn look(&mut self) {}
         fn copy(&mut self, from: &Path) { let mut s = self.0.borrow_mut(); s.log.push(format!("copy {}", from.display())); s.work = Some(Work::default()); }
@@ -397,8 +411,17 @@ mod tests {
     fn at(disc: bool, built: bool) -> (Pages<Fake>, Rc<RefCell<State>>) {
         let f = Fake(Rc::new(RefCell::new(State { disc, built, ..Default::default() }))); let s = f.0.clone(); (Pages::new(f), s)
     }
+    #[test]
+    fn the_other_edition_is_offered_where_it_helps() {
+        let (mut p, s) = at(true, true); let has = |p: &Pages<Fake>| p.view().items.iter().position(|i| i.act == Act::Edition);
+        p.show(Page::Files); assert_eq!(has(&p), None); s.borrow_mut().other = true; let k = has(&p).unwrap();
+        // the other one is not built yet: its build starts; stopped, the way back is there
+        p.click(k); assert_eq!((p.page(), s.borrow().log.join(",")), (&Page::Building, "edition,build false".to_string()));
+        p.act(Act::StopBuild); let k = has(&p).unwrap(); p.click(k); assert_eq!((p.page(), p.view().corner.as_deref()), (&Page::Ready, Some("European version")));
+        p.show(Page::Disc); assert_eq!(has(&p), None, "with a game that is ready the switch is one page up"); s.borrow_mut().disc = false; assert!(has(&p).is_some());
+    }
     fn end(s: &Rc<RefCell<State>>, error: Option<&str>) { s.borrow_mut().work = Some(Work { finished: true, error: error.map(Into::into), ..Default::default() }); }
-    fn press(p: &mut Pages<Fake>, word: &str) -> Out { let i = p.view().items.iter().position(|x| x.text == word).unwrap_or_else(|| panic!("no {word} on {:?}", p.page())); p.click(i) }
+    fn press(p: &mut Pages<Fake>, word: &str) -> Out { let word = &word.replace('/', std::path::MAIN_SEPARATOR_STR); let i = p.view().items.iter().position(|x| x.text == *word).unwrap_or_else(|| panic!("no {word} on {:?}", p.page())); p.click(i) }
 
     #[test]
     fn from_the_disc_to_the_game() {
@@ -496,7 +519,7 @@ mod tests {
     }
     #[test]
     fn the_own_file_list() {
-        let (mut p, s) = at(false, false); p.browse(What::Disc); press(&mut p, "home/"); assert_eq!(p.view().items.iter().map(|i| i.text.as_str()).collect::<Vec<_>>(), ["Take this folder", "One folder up", "sub/", "a.CUE", "Back"]);
+        let (mut p, s) = at(false, false); p.browse(What::Disc); press(&mut p, "home/"); assert_eq!(p.view().items.iter().map(|i| i.text.replace(std::path::MAIN_SEPARATOR, "/")).collect::<Vec<_>>(), ["Take this folder", "One folder up", "sub/", "a.CUE", "Back"]);
         press(&mut p, "sub/"); assert_eq!(*p.page(), Page::Browse(What::Disc, Some("/h/sub".into()))); press(&mut p, "One folder up"); assert_eq!(*p.page(), Page::Browse(What::Disc, Some("/h".into())));
         press(&mut p, "One folder up"); assert_eq!(*p.page(), Page::Browse(What::Disc, None), "never above the first places"); p.key(Key::Right); assert_eq!(p.view().selected, 1); press(&mut p, "home/"); press(&mut p, "a.CUE"); assert_eq!(*p.page(), Page::Copying); assert_eq!(s.borrow().log, ["copy /h/a.CUE"]);
         let (mut p, s) = at(false, false); press(&mut p, "Own tools"); p.browse(What::Tool(0)); press(&mut p, "home/"); assert_eq!(p.view().items.len(), 4, "folders only"); press(&mut p, "Take this folder"); assert_eq!((p.page().clone(), s.borrow().tool.as_deref()), (Page::Tools, Some("/h")));

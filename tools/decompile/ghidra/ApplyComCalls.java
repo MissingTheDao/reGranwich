@@ -27,7 +27,9 @@ import java.nio.file.*;
 import java.util.*;
 
 public class ApplyComCalls extends GhidraScript {
-  static final String EU_SHA256 = "63483ea5205b8982e384e0b1863624cb8df4fce1601d0cd74393e5b69ecf78c1";
+  // the program the tables are for, and its stack helper _chkstk (European 46cb10): decompile_all.py says both
+  static final String WANTED = System.getenv("A2M_COM_SHA256");
+  static final long CHKSTK = Long.parseLong(System.getenv("PORT_CHKSTK"), 16);
   Map<Address, Integer> argc = new HashMap<>();   // COM call site -> dwords popped (this + args)
   Set<Address> skip = new HashSet<>();            // indirect calls known not to be COM (caller cleans up)
   Map<Address, Integer> glDw = new HashMap<>();   // GL call site -> dwords popped
@@ -121,7 +123,7 @@ public class ApplyComCalls extends GhidraScript {
         if (in.getFlowType().isCall()) {
           // _chkstk (EU 0x46cb10): allocates the frame size held in EAX (MOV EAX, imm right before)
           boolean chk = false;
-          for (Address t2 : in.getFlows()) if (t2.getOffset() == 0x46cb10L) chk = true;
+          for (Address t2 : in.getFlows()) if (t2.getOffset() == CHKSTK) chk = true;
           if (chk) {
             Instruction pv = in.getPrevious();
             if (pv == null || !pv.getMnemonicString().equalsIgnoreCase("MOV") || reg(pv, 0) == null || !reg(pv, 0).getName().equalsIgnoreCase("EAX"))
@@ -153,7 +155,7 @@ public class ApplyComCalls extends GhidraScript {
 
   public void run() throws Exception {
     String sha = currentProgram.getExecutableSHA256();
-    if (sha == null || !sha.equalsIgnoreCase(EU_SHA256)) throw new RuntimeException("not the EU bblit2.exe: " + sha);
+    if (sha == null || !sha.equalsIgnoreCase(WANTED)) throw new RuntimeException("not the program the tables are for: " + sha);
     String[] a = getScriptArgs();
     String mode = a.length > 7 ? a[7] : "";
     boolean checkOnly = mode.startsWith("check"), noGl = mode.endsWith("nogl");

@@ -331,14 +331,15 @@ impl NativeHost {
     fn live_pump(&mut self, mem: &Mem) {
         let Some(l) = self.live.as_mut() else { return };
         hotplug_diag(mem);
-        self.dsound.flush(mem, self.clock.peek_us());
+        let now = crate::playrec::round(|| self.clock.peek_us()); self.dsound.flush(mem, now);
         // both regions are fixed: a line whenever one of them needed 4 MB more than ever before
         let (heap, (buffers, sound)) = (self.heap.borrow().plain_used(), self.dsound.used());
         let tour = TOUR.swap(0, std::sync::atomic::Ordering::Relaxed);
         if tour != 0 { eprintln!("tour: load {} level {}: heap {heap} sound {sound} buffers {buffers}; sound in use {:?}, free in pieces {:?}", tour >> 8, tour & 0xff, self.dsound.live(), self.dsound.free_room()); }
         if heap >> 22 > self.used.0 || sound >> 22 > self.used.1 { self.used = ((heap >> 22).max(self.used.0), (sound >> 22).max(self.used.1)); eprintln!("memory: heap {:.1} MB of 256, sound {:.1} of 128, {buffers} buffers", heap as f64 / 1048576.0, sound as f64 / 1048576.0); }
-        for ev in l.window.pump() {
-            if let (crate::liveinput::Ev::Surface { w, h }, Some(r)) = (ev, self.gl.render.as_mut()) { r.resize_surface(w, h); }
+        // a play written down or played again (playrec.rs): from here on events, controllers and times are the recorded ones in a replay
+        for ev in crate::playrec::events(trial_keys(l.window.pump())) {
+            if let (crate::liveinput::Ev::Surface { w, h }, Some(r), false) = (ev, self.gl.render.as_mut(), crate::playrec::replaying()) { r.resize_surface(w, h); }
             if l.scripted && !matches!(ev, crate::liveinput::Ev::Close) { continue; }
             // closing the window ends the game at once, without the original's "Do you want to quit?" (as
             // the sister port): the original tears its GL context down before asking, which left a white frozen window here. The
@@ -368,40 +369,42 @@ impl NativeHost {
         }
         if !l.scripted { if let Some(s) = l.window.new_size() { crate::menu::size_is(s); } }
         if l.scripted { self.dinput.live_keys = None; }
-        if let Some(p) = l.pads.as_mut() {
-            let mut rd = p.poll().map(|s| crate::livejoy::Reading { axes: s.axes, buttons: s.buttons });
-            self.dinput.latch.feed(&mut rd, p.pressed(), self.clock.peek_us());
+        if l.pads.is_some() || crate::playrec::head("pads").is_some_and(|n| n != "0") {
+            let one = crate::playrec::look(0, look_at(0, l.pads.as_mut()));
+            let mut rd = reading(&one);
+            self.dinput.latch.feed(&mut rd, one.pressed, crate::playrec::time(|| self.clock.peek_us()));
             // controller glyphs: the pad is the device used last when it gives input (or is connected before any key was pressed)
-            let fam = if crate::glyphs::on() { crate::glyphs::connected_set(0, p.id()) } else { 5 };
-            crate::glyphs::pad_seen(0, rd.as_ref().map(|r| r.buttons.iter().any(|b| *b) || r.axes[..2].iter().any(|a| a.unsigned_abs() > 16000)), fam);
-            // B backs in menus (pad menu keys, Modern with start_esc): while the pause menu state 0x4d24a4
-            // (low 5 bits: 1 main, 3 a submenu, 0 closed; written by 0x461db0 / 0x463170) is open, B sends F4 (the game's
+            crate::glyphs::pad_seen(0, rd.as_ref().map(|r| r.buttons.iter().any(|b| *b) || r.axes[..2].iter().any(|a| a.unsigned_abs() > 16000)), one.set);
+            // B backs in menus (pad menu keys, Modern with start_esc): while the game is paused
+            // (livejoy.rs `menu_open`), B sends F4 (the game's
             // "previous menu", a second key of player 1's Triangle) instead of its own button (Circle)
-            let (b, hide) = crate::livejoy::menu_back(l.start_esc, mem.u8(0x4d24a4), rd.is_some_and(|r| r.buttons[retro_sdl::gamepad::EAST]));
+            if crate::playrec::replaying() { crate::playrec::menu(crate::livejoy::menu_open(mem.u8(crate::livejoy::PAUSED))); }
+            let (b, hide) = crate::livejoy::menu_back(l.start_esc, mem.u8(crate::livejoy::PAUSED), rd.is_some_and(|r| r.buttons[retro_sdl::gamepad::EAST]), l.back_held); l.back_held = hide;
             if hide { if let Some(r) = rd.as_mut() { r.buttons[retro_sdl::gamepad::EAST] = false; } }
             if b != l.back_down { l.input.apply(crate::liveinput::Ev::Key { scancode: 61 /* SDL F4 */, down: b, repeat: false }, &mut self.win.queue); }
             l.back_down = b;
             // second pad: player 2's pad (its Start and B in menus go into player 2's own record: pad2.rs)
-            let now = self.clock.peek_us();
-            let rd2 = l.pads2.as_mut().and_then(|q| { let r = q.poll().map(|s| crate::livejoy::Reading { axes: s.axes, buttons: s.buttons }); crate::pad2::feed(self.dinput.live_joy.as_ref(), self.dinput.latch.on, r, q.pressed(), now) });
+            let now = crate::playrec::time(|| self.clock.peek_us());
+            let second = l.pads2.is_some() || crate::playrec::head("pads") == Some("2");
+            let two = second.then(|| crate::playrec::look(1, look_at(1, l.pads2.as_mut())));
+            let rd2 = two.and_then(|t| crate::pad2::feed(self.dinput.live_joy.as_ref(), self.dinput.latch.on, reading(&t), t.pressed, now));
             // its icons in player 2's prompts
-            let fam = l.pads2.as_ref().filter(|_| crate::glyphs::on()).map_or(5, |q| crate::glyphs::connected_set(1, q.id()));
-            crate::glyphs::pad_seen(1, rd2.map(|r| r.buttons.iter().any(|b| *b) || r.axes[..2].iter().any(|a| a.unsigned_abs() > 16000)), fam);
+            crate::glyphs::pad_seen(1, rd2.map(|r| r.buttons.iter().any(|b| *b) || r.axes[..2].iter().any(|a| a.unsigned_abs() > 16000)), two.map_or(5, |t| t.set));
             let two = rd2.is_some() && crate::pad2::two_player(mem);
             // Start or Back (pad menu keys: Back = Esc in menus) act as Escape with start_esc
             let start = rd.is_some_and(|r| r.buttons[retro_sdl::gamepad::START] || r.buttons[retro_sdl::gamepad::BACK]);
             if l.start_esc && start != l.start_down { l.input.apply(crate::liveinput::Ev::Key { scancode: 41 /* SDL escape */, down: start, repeat: false }, &mut self.win.queue); }
             l.start_down = start;
             // rumble and auto-pause on unplug (rumble.rs; Modern): the game's own actuator record drives the motors
-            if let Some((lo, hi, ms)) = crate::rumble::pump(&mut l.motors[0], mem, 0, rd.is_some(), true, now) { p.rumble(lo, hi, ms); }
-            if let Some(q) = l.pads2.as_mut() { if let Some((lo, hi, ms)) = crate::rumble::pump(&mut l.motors[1], mem, 1, rd2.is_some(), two, now) { q.rumble(lo, hi, ms); } }
+            if let (Some((lo, hi, ms)), Some(p)) = (crate::rumble::pump(&mut l.motors[0], mem, 0, rd.is_some(), true, now), l.pads.as_mut()) { p.rumble(lo, hi, ms); }
+            if second { if let (Some((lo, hi, ms)), Some(q)) = (crate::rumble::pump(&mut l.motors[1], mem, 1, rd2.is_some(), two, now), l.pads2.as_mut()) { q.rumble(lo, hi, ms); } }
             self.dinput.live_reading = rd;
         }
         if !l.scripted { self.dinput.live_keys = Some(l.input.keys); }
         // REGRANWICH_DIAG_KEYS=<seed> (test, never a gate): both players' keys pressed at random inside this program, to play every level a little (with REGRANWICH_DIAG_TOUR)
         if let (true, Some(seed)) = (!l.scripted, crate::env_set!("REGRANWICH_DIAG_KEYS").then(|| std::env::var("REGRANWICH_DIAG_KEYS").ok()?.parse::<u64>().ok()).flatten()) {
             const ONE: [u8; 12] = [0xc8, 0xd0, 0xcd, 0xcb, 0x1e, 0x20, 0x1f, 0x21, 0x11, 0x10, 0x12, 0x13]; const TWO: [u8; 12] = [0x48, 0x4c, 0x4d, 0x4b, 0x26, 0x27, 0x25, 0x28, 0x18, 0x17, 0x19, 0x1a];
-            let mut k = [0u8; 256]; let t = self.clock.peek_us() / 300_000;   // new keys about three times a second
+            let mut k = [0u8; 256]; let t = crate::playrec::time(|| self.clock.peek_us()) / 300_000;   // new keys about three times a second
             for (n, keys) in [ONE, TWO].iter().enumerate() {
                 let mut x = (seed << 32 | (t / 4) << 1 | n as u64).wrapping_mul(0x9e37_79b9_7f4a_7c15); let mut next = |m: u64| { x ^= x >> 29; x = x.wrapping_mul(0xbf58_476d_1ce4_e5b9); x ^= x >> 32; x % m };
                 // a direction for a second or so, mostly forward, and now and then one of the others
@@ -446,7 +449,7 @@ impl NativeHost {
             for (m, wp) in [(crate::liveinput::WM_MOUSEMOVE, 0), (crate::liveinput::WM_LBUTTONDOWN, 1), (crate::liveinput::WM_LBUTTONUP, 0)] { self.win.queue.push_back((crate::win32::TOK_WINDOW, m, wp, lp)); }
             eprintln!("live: scripted click at {x},{y}");
         }
-        if l.quit_us.is_some_and(|q| since >= q) && !l.input.closed { l.input.apply(crate::liveinput::Ev::Close, &mut self.win.queue); }
+        if l.quit_us.is_some_and(|q| since >= q) && !l.input.closed { crate::playrec::finish(); l.input.apply(crate::liveinput::Ev::Close, &mut self.win.queue); }
         if l.input.closed {
             let c = *l.closed_us.get_or_insert(now);
             if now >= c + 2_000_000 { eprintln!("live: window closed"); crate::renderthread::end_process(0); }
@@ -465,7 +468,7 @@ impl NativeHost {
         let Some(l) = self.live.as_mut() else { panic!("MessageBoxA outside a live run: \"{c}\": \"{t}\" (type {ty:#x})") };
         let buttons = crate::liveinput::mb_buttons(ty);
         if l.quit_us.is_some() { eprintln!("live: MessageBoxA \"{c}\": \"{t}\" -> {} (unattended)", buttons[0].1); return buttons[0].0; }
-        l.window.message_box(&c, &t, buttons)
+        crate::playrec::value(|| l.window.message_box(&c, &t, buttons))
     }
     /// 0x42fc70 (host row dll_load): loads the Windows-key blocker WKeyKill.dll into 0x4d200c and calls its hook with
     /// 0xd. The port loads no such DLL: as the original when LoadLibraryA fails (handle below 0x20 -> 0, nothing called).
@@ -769,7 +772,7 @@ impl NativeHost {
     /// "01/01/00, 00:11:59" at step 21559 = 1.0 s start + 21559 / 30 s).
     fn need_live_time(&self, _f: &str) {}
     fn save_time(&self) -> crate::localtime::Tm {
-        if self.live.is_some() { crate::localtime::now() } else { crate::localtime::utc(946_684_800 + (self.clock.peek_us() / 1_000_000) as i64) }
+        if self.live.is_some() { let [sec, min, hour, mday, mon, year] = crate::playrec::date(|| { let t = crate::localtime::now(); [t.sec, t.min, t.hour, t.mday, t.mon, t.year] }); crate::localtime::Tm { sec, min, hour, mday, mon, year } } else { crate::localtime::utc(946_684_800 + (self.clock.peek_us() / 1_000_000) as i64) }
     }
 
     // ---- registry (registry.rs)
@@ -837,9 +840,14 @@ impl NativeHost {
     }
     /// QueryPerformanceCounter / Frequency, GetTickCount, Sleep: the a2m clock law (the capture's parameters)
     pub fn h_qpc(&mut self, mem: &mut Mem, out: u32) -> u32 {
+        if crate::playrec::replaying() {   // no time passes but the recorded one
+            let v = if out == 0x6396c0 { crate::playrec::wait(0, mem.u32(0x6396d0) as u64 | (mem.u32(0x6396d4) as u64) << 32) } else { crate::playrec::time(|| 0) };
+            mem.write_bytes(out, &v.to_le_bytes()); return 1;
+        }
         let (mut v, _) = self.clock.qpc(CLOCK_THREAD);
         // the game's wait for its next step (0x4156c0): the time now at 0x6396c0, the step's at 0x6396d0
         if out == 0x6396c0 && crate::playtimes::waited(mem.u32(0x6396d0) as u64 | (mem.u32(0x6396d4) as u64) << 32, v, a2m_clocklaw::QPF as u64) { v = self.clock.qpc(CLOCK_THREAD).0; }
+        if out == 0x6396c0 { crate::playrec::wait(v, mem.u32(0x6396d0) as u64 | (mem.u32(0x6396d4) as u64) << 32); } else { crate::playrec::time(|| v); }
         CLOCK_READS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         mem.write_bytes(out, &v.to_le_bytes());
         1
@@ -847,9 +855,9 @@ impl NativeHost {
     pub fn h_qpf(&mut self, mem: &mut Mem, out: u32) -> u32 { mem.write_bytes(out, &a2m_clocklaw::QPF.to_le_bytes()); 1 }
     pub fn h_tick_count(&mut self, _mem: &mut Mem) -> u32 {
         CLOCK_READS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        self.clock.tick_count(CLOCK_THREAD).0
+        crate::playrec::value(|| self.clock.tick_count(CLOCK_THREAD).0)
     }
-    pub fn h_sleep(&mut self, _mem: &mut Mem, ms: u32) { self.clock.sleep(CLOCK_THREAD, ms); }
+    pub fn h_sleep(&mut self, _mem: &mut Mem, ms: u32) { if !crate::playrec::replaying() { self.clock.sleep(CLOCK_THREAD, ms); } }
     /// keynames.txt rows `<scan hex> <return> <15 bytes hex>` (the probe prefilled 0xee: Wine's bytes run to its 0).
     pub fn load_keynames(&mut self, text: &str) {
         for l in text.lines() {
@@ -966,7 +974,7 @@ impl sim::OutsideB for NativeHost {
             }
             return self.dinput.call(mem, obj, slot, args, crate::calllog::step_now());
         }
-        if self.dsound.is_object(obj) { let now = self.clock.peek_us(); return self.dsound.call(mem, obj, slot, args, now); }
+        if self.dsound.is_object(obj) { let now = crate::playrec::time(|| self.clock.peek_us()); return self.dsound.call(mem, obj, slot, args, now); }
         panic!("native host: not implemented yet: com_call obj {obj:#x} slot {slot:#x}")
     }
     fn gl_call(&mut self, mem: &mut Mem, slot: u32, args: &[u32]) -> u32 {
@@ -992,18 +1000,57 @@ impl sim::OutsideB for NativeHost {
     }
 }
 
+/// REGRANWICH_DIAG_PADS=<seed>[m] (test, never a gate): two controllers and now and then a key, played at random inside this program and taken for real ones: what the
+/// recording of plays is tried with. With `m` Start and Back are among the buttons. (seed, tenths of a second since the first look)
+fn trial() -> Option<(u64, u64)> {
+    if !crate::env_set!("REGRANWICH_DIAG_PADS") || crate::playrec::replaying() { return None; }
+    static T: std::sync::OnceLock<(u64, std::time::Instant)> = std::sync::OnceLock::new();
+    let (s, t) = T.get_or_init(|| { let v = std::env::var("REGRANWICH_DIAG_PADS").unwrap_or_default(); (v.trim_end_matches('m').parse::<u64>().unwrap_or(1) * 2 + v.ends_with('m') as u64 * (1 << 40), std::time::Instant::now()) });
+    Some((*s, t.elapsed().as_millis() as u64 / 100))
+}
+/// A number below `m` that belongs to these two.
+fn dice(a: u64, b: u64, m: u64) -> u64 { let mut x = (a.wrapping_mul(0x9e37_79b9_7f4a_7c15) ^ b).wrapping_mul(0xbf58_476d_1ce4_e5b9); x ^= x >> 31; x = x.wrapping_mul(0x94d0_49bb_1331_11eb); (x ^ x >> 30) % m }
+fn trial_look(seed: u64, t: u64) -> crate::playrec::Look {
+    // the left stick keeps a direction for about a second and trembles as a real one does; the camera now and then; a button about every third of a second
+    let (far, tremble) = (dice(seed, t / 12, 5) > 0, |k: u64| dice(seed + 100 + k, t, 900) as i16 - 450); let way = dice(seed + 1, t / 12, 628) as f64 / 100.0; let r = if far { 30000.0 } else { 0.0 };
+    let cam = if dice(seed + 2, t / 9, 4) == 0 { 24000 } else { 0 }; let sign = if dice(seed + 3, t / 9, 2) == 0 { 1 } else { -1 };
+    let n = if seed >> 40 != 0 { 15 } else { 4 }; let b = dice(seed + 4, t / 3, n + 3); let buttons = if b < n && t % 3 < 2 { 1u32 << b } else { 0 };
+    // unplugged for five seconds every ten minutes
+    let there = t % 6000 < 5950; if !there { return crate::playrec::Look { set: 0, ..Default::default() }; }
+    crate::playrec::Look { axes: [(r * way.cos()) as i16 + tremble(0), (r * way.sin()) as i16 + tremble(1), cam * sign + tremble(2), tremble(3), 0, 0], buttons, there, pressed: 0, set: 0 }
+}
+/// The window's events; in a trial also a key of its own (W, pressed or let go) about every four seconds.
+fn trial_keys(mut v: Vec<crate::liveinput::Ev>) -> Vec<crate::liveinput::Ev> {
+    if let Some((seed, t)) = trial() {
+        static LAST: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0); let now = t / 40;
+        if LAST.swap(now, std::sync::atomic::Ordering::Relaxed) != now { let _ = seed; v.push(crate::liveinput::Ev::Key { scancode: 26, down: now % 2 == 1, repeat: false }); }
+    }
+    v
+}
+/// Controller `k` at this moment, with its set of button pictures; without one: nothing there.
+fn look_at(k: usize, p: Option<&mut retro_sdl::gamepad::Pads>) -> crate::playrec::Look {
+    if let Some((seed, t)) = trial() { return trial_look(seed + k as u64, t); }
+    let Some(p) = p else { return crate::playrec::Look { set: 5, ..Default::default() } };
+    let (s, pressed) = (p.poll(), p.pressed());
+    let set = if crate::glyphs::on() { crate::glyphs::connected_set(k, p.id()) } else { 5 };
+    let bits = s.map_or(0, |s| s.buttons.iter().enumerate().fold(0u32, |a, (i, b)| a | (*b as u32) << i));
+    crate::playrec::Look { axes: s.map_or([0; 6], |s| s.axes), buttons: bits, there: s.is_some(), pressed, set }
+}
+fn reading(l: &crate::playrec::Look) -> Option<crate::livejoy::Reading> { l.there.then(|| crate::livejoy::Reading { axes: l.axes, buttons: std::array::from_fn(|i| l.buttons >> i & 1 != 0) }) }
+
 /// A setting changed in the pause menu that takes effect at once, or, called at a level's load, for that level (menu.rs).
 pub fn apply_setting(id: &str, on: bool) {
     match id {
         "brightness" => crate::ps1light::configure(on.then_some(crate::ps1light::GENERAL_GAIN)),
         "buttons" => crate::glyphs::switch(on),
         "jump" => crate::jumpbuf::configure(if on { crate::jumpbuf::DEFAULT_TICKS } else { 0 }),
-        "letters" => crate::hires::configure(on),
+        "letters" => { crate::hires::configure(on); crate::evenhud::configure(on); }
         "hud" => crate::widescreen::configure_hud(on),
         "vibration" => crate::rumble::switch_rumble(on),
         "unplug" => crate::rumble::switch_autopause(on),
         "distance" => { crate::widescreen::configure_draw_dist(on); crate::farobj::configure(on); crate::farobj::configure_edge(on); }
         "wake" => crate::widescreen::configure_actor_cone(on),
+        "models" => crate::fullset::configure(on),
         _ => {}
     }
     eprintln!("settings: {id} {}", if on { "on" } else { "off" });

@@ -4,6 +4,7 @@ use crate::pages::{Host, Row, Tool, Topic, Work};
 use crate::saves::{self, Save};
 use crate::setup::{self, Cfg, Need, Paths, Shared};
 use crate::{build, owntools};
+use regranwich_import::edition::Edition;
 use std::path::{Path, PathBuf};
 use std::process::Child;
 use std::sync::{atomic::{AtomicU64, Ordering::Relaxed}, Arc, Mutex};
@@ -11,15 +12,17 @@ use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 struct Job { shared: Shared, child: Arc<Mutex<Option<Child>>>, thread: JoinHandle<()> }
-pub struct Real { paths: Paths, need: Need, /** the player chose the installed game although an update waits */ old: bool, /** "Build again" found no original program */ again: bool, here: bool, playable: bool, saves: Vec<Save>, tools: Vec<Tool>, job: Option<Job>, /** the build that runs is the first one here; the bytes its files take at its end */ first: Option<Arc<AtomicU64>>, ask: Option<u64>, pub options: Options, /** tests of the window */ pub pretend: Option<Work> }
+pub struct Real { paths: Paths, need: Need, /** the player chose the installed game although an update waits */ old: bool, /** "Build again" found no original program */ again: bool, /** the other edition is here too */ other: bool, here: bool, playable: bool, saves: Vec<Save>, tools: Vec<Tool>, job: Option<Job>, /** the build that runs is the first one here; the bytes its files take at its end */ first: Option<Arc<AtomicU64>>, ask: Option<u64>, pub options: Options, /** tests of the window */ pub pretend: Option<Work> }
 
 impl Real {
-    pub fn new(paths: Paths) -> Real { let options = Options::new(&paths); let mut r = Real { old: false, again: false, here: false, playable: false, paths, options, pretend: None, need: Need::Disc, saves: vec![], tools: vec![], job: None, first: None, ask: None }; r.ask = asked(&Cfg::load(&r.paths.cfg)); r.look(); r.read_tools(); r }
+    pub fn new(paths: Paths) -> Real { let options = Options::new(&paths); let mut r = Real { old: false, again: false, other: false, here: false, playable: false, paths, options, pretend: None, need: Need::Disc, saves: vec![], tools: vec![], job: None, first: None, ask: None }; r.ask = asked(&Cfg::load(&r.paths.cfg)); r.look(); r.read_tools(); r }
     fn start(&mut self, work: impl FnOnce(Shared, Arc<Mutex<Option<Child>>>) + Send + 'static) {
         self.stop();
         let (shared, child) = (Shared::default(), Arc::default()); let (s, c) = (Shared::clone(&shared), Arc::clone(&child));
         self.job = Some(Job { shared, child, thread: std::thread::spawn(move || work(s, c)) });
     }
+    pub fn paths(&self) -> &Paths { &self.paths }
+    fn use_edition(&mut self, paths: Paths) { (self.old, self.again, self.first) = (false, false, None); let lines = self.options.lines; self.options = Options::new(&paths); self.options.lines = lines; self.paths = paths; }
     fn read_tools(&mut self) {
         let cfg = Cfg::load(&self.paths.cfg);
         self.tools = owntools::load(&cfg).into_iter().zip(owntools::tools()).map(|(o, d)| Tool { name: d.label.into(), on: o.on, folder: Some(o.path).filter(|p| !p.is_empty()) }).collect();
@@ -51,7 +54,9 @@ impl Host for Real {
     fn need(&self) -> Need { self.need }
     fn saves(&self) -> Vec<Save> { self.saves.clone() }
     fn look(&mut self) {
-        setup::tidy(&self.paths);
+        // a disc of the other edition was taken over: that one it is now
+        let e = self.paths.chosen(); if e != self.paths.edition { self.use_edition(self.paths.with(e)); }
+        setup::tidy(&self.paths); self.other = setup::other_here(&self.paths);
         let n = setup::need(&self.paths); self.here = setup::program(&self.paths).is_some(); self.playable = n != Need::Disc && setup::old_playable(&self.paths);
         self.need = match n {
             Need::Nothing if self.again => if self.here { Need::Build } else { Need::Program },
@@ -66,6 +71,10 @@ impl Host for Real {
     fn ask_program(&mut self) { self.again = true; self.need = Need::Program; }
     fn old_game(&self) -> bool { self.playable }
     fn play_old(&mut self) -> bool { self.old = true; self.again = false; self.look(); setup::need(&self.paths) != Need::Nothing }
+    fn other_edition(&self) -> Option<&'static str> { self.other.then_some(match self.paths.edition { Edition::Europe => "Play the American version", Edition::Usa => "Play the European version" }) }
+    fn change_edition(&mut self) {
+        self.stop(); let o = self.paths.other(); if let Err(e) = o.choose() { eprintln!("[launcher] {}: {e}", o.cfg.display()); } self.look();
+    }
     fn build(&mut self, from_scratch: bool) {
         (self.old, self.again) = (false, false);
         let paths = self.paths.clone();
@@ -185,7 +194,7 @@ mod tests {
     #[test]
     fn tools_are_kept() {
         let paths = at("tools"); let root = paths.root.clone(); let mut r = Real::new(paths.clone()); assert!(r.tools().iter().all(|t| !t.on && t.folder.is_none()));
-        r.set_tool(0, Path::new("/opt/g")); assert_eq!(Real::new(paths.clone()).tools()[0], Tool { name: "Ghidra".into(), on: true, folder: Some("/opt/g".into()) });
+        r.set_tool(0, Path::new("/opt/g")); assert_eq!(Real::new(paths.clone()).tools()[0], Tool { name: owntools::tools()[0].label.into(), on: true, folder: Some("/opt/g".into()) });
         r.switch_tool(0); assert!(!Real::new(paths).tools()[0].on); r.set_tool(99, Path::new("/x")); std::fs::remove_dir_all(root).unwrap();
     }
 }

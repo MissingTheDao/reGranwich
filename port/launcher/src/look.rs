@@ -138,6 +138,7 @@ pub fn lay(page: &Page, v: &View, with: &With) -> Look {
     let mut hints = Vec::new(); if n + l.buttons.len() > 0 && !v.waiting { hints.push((yes, tr("Select"))); }
     match page { Page::Copying => {} Page::Ready => hints.push((no, tr("Quit"))), Page::Ask(Question::CleanUp) => hints.push((no, tr("Keep"))), _ if v.waiting => hints.push(("key_ESC".into(), tr("Cancel"))), _ if v.items.last().is_some_and(|i| i.act == Act::Quit) => hints.push((no, tr("Quit"))), _ if has_back(page) => hints.push((no, tr("Back"))), _ => hints.push((no, tr("Cancel"))) }
     let (mut x, h) = (632.0, 14.0);
+    if let Some(s) = &v.corner { l.cmds.push(text(s, 640.0 - x, 463.0, h, Ink::Small, Side::Left)); }
     for (icon, s) in hints.iter().rev() { l.cmds.push(text(s, x, 463.0, h, Ink::Small, Side::Right)); x -= m(s, h) + 4.0; let iw = (with.icon)(icon, h); l.cmds.push(Cmd::Icon { name: icon.clone(), x: x - iw, y: 463.0, h }); x -= iw + 10.0; }
     l
 }
@@ -147,7 +148,7 @@ mod tests {
     use super::*;
     use crate::pages::Item;
     fn with(art: Option<&Art>) -> With<'_> { With { art, measure: &|s, h| s.chars().count() as f32 * h * 0.45, icon: &|_, h| h * 1.3, pad: None } }
-    fn view(items: Vec<(&str, Option<&str>, Act)>, selected: usize) -> View { View { title: "t".into(), body: vec![], small: vec![], items: items.into_iter().map(|(t, v, act)| Item { text: t.into(), value: v.map(Into::into), act }).collect(), selected, steps: vec![], part: None, waiting: false } }
+    fn view(items: Vec<(&str, Option<&str>, Act)>, selected: usize) -> View { View { title: "t".into(), body: vec![], small: vec![], items: items.into_iter().map(|(t, v, act)| Item { text: t.into(), value: v.map(Into::into), act }).collect(), selected, steps: vec![], part: None, corner: None, waiting: false } }
 
     #[test]
     fn a_long_list_keeps_the_chosen_line_in_sight() {

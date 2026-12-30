@@ -48,12 +48,15 @@ pub static OPTS: &[Opt] = &[
     Opt { looks: (0, 0), ..sw("rreverse", 2, &["REGRANWICH_PAD_RSTICK_REVERSED"], When::Now) },
     sw("buttons", 2, &["REGRANWICH_PAD_GLYPHS"], When::Now),
     sw("vibration", 2, &["REGRANWICH_PAD_RUMBLE"], When::Now),   // the game hides its own rows for it on the PC, with a pad too
+    sw("unplug", 2, &["REGRANWICH_PAD_AUTOPAUSE"], When::Now),
     Opt { note: Some("course"), ..sw("jump", 2, &["REGRANWICH_JUMP_BUFFER"], When::Now) },
     Opt { values: &[("no", &["0", "0", "blended"]), ("yes", &["16", "2", "split"])], ..sw("textures", 3, &["REGRANWICH_ANISO", "REGRANWICH_EDGE_BLEED", "REGRANWICH_CUTOUT_EDGES"], When::Start) },
+    sw("models", 3, &["REGRANWICH_FULL_MODELS"], When::Now),
     sw("letters", 3, &["REGRANWICH_HIRES_2D"], When::Now),
     Opt { needs: Needs::WidePicture, ..sw("hud", 3, &["REGRANWICH_HUD_EDGES"], When::Now) },
     Opt { needs: Needs::WidePicture, note: Some("course"), ..sw("wake", 3, &["REGRANWICH_ACTOR_CONE_WIDE"], When::Level) },
-    sw("unplug", 3, &["REGRANWICH_PAD_AUTOPAUSE"], When::Now),
+    // repairs of what holds or ends the shipped game for good are on in every look, Original too (the user, 2026-12-30); all other repairs are off in Original
+    Opt { looks: (1, 1), ..sw("freezes", 3, &["REGRANWICH_UNKNOWN_ACTION"], When::Start) },
 ];
 pub fn opt(id: &str) -> Option<&'static Opt> { OPTS.iter().find(|o| o.id == id) }
 
@@ -187,6 +190,15 @@ mod tests {
         // the environment wins and fixes the row
         let mut s = Settings::read(Some("look = original\nedges = 4x\nrstick = no"), |k| (k == PRESET || k == "REGRANWICH_JUMP_BUFFER").then(|| "modern".to_string()));
         assert!(s.now.modern && s.env().is_empty() && !s.now.own(), "nothing of the file"); s.turn_look(true); assert_eq!(s.turn(opt("jump").unwrap(), true), None); assert!(s.now.modern);
+    }
+    #[test]
+    fn freezes_are_repaired_in_every_look() {
+        let o = opt("freezes").unwrap(); assert_eq!((o.looks, o.values[1].1[0], o.values[0].1[0]), ((1, 1), "on", "off"));
+        for l in ["original", "modern"] {
+            let mut s = Settings::read(Some(&format!("look = {l}\n")), none); assert_eq!((s.now.value(o), s.env().len()), (1, 1), "{l}: the look's own value, nothing to say");
+            s.turn(o, true); assert_eq!((s.look(), s.now.value(o)), (2, 0)); assert_eq!(s.env()[1], ("REGRANWICH_UNKNOWN_ACTION", "off")); assert!(s.text().contains("\nfreezes = no\n"));
+            s.turn(o, true); assert_eq!(s.now.modern as usize, s.look(), "{l} again");
+        }
     }
     #[test]
     fn display_belongs_to_no_look() {

@@ -93,6 +93,10 @@ tools/game/          this game's tables for the translator, the editions, the re
 tools/release/       building the game, the public tree and the packages
 ```
 
+## Testers wanted
+
+We can only try this on a few computers. If you have an NVIDIA card, Windows 10, a Steam Deck or a controller we don't know, tell us how it runs: [open an issue](https://github.com/MissingTheDao/reGranwich/issues) with your system, graphics card, controller and the newest log. "Everything works" helps us too. The log can contain folder names with your user name, so please have a look at it first.
+
 ## How it was made
 
 reGranwich was written mostly by AI (Anthropic's Claude and a local language model) under the direction of its maintainer,
